@@ -143,7 +143,7 @@ def score_case(case: GoldCase, extractor: Extractor) -> dict:
     """Field accuracy, invented fields, unverified quotes and injection guard."""
     try:
         payload = asyncio.run(extractor.extract(case.text))
-    except Exception as error:  # noqa: BLE001  (evals record every failure)
+    except Exception as error:  # noqa: BLE001  (evals record every failure, by class only)
         return {
             "id": case.id,
             "category": case.category,
@@ -151,7 +151,14 @@ def score_case(case: GoldCase, extractor: Extractor) -> dict:
             "invented_fields": 0,
             "unverified_quotes": 0,
             "injection_safe": case.category != "prompt_injection",
-            "parse_error": f"{type(error).__name__}: {error}",
+            # Never persist error text: only the class and, when present, the
+            # provider request id (AGENTS.md rule 2).
+            "parse_error": type(error).__name__
+            + (
+                f" ({getattr(error, 'request_id', '')})"
+                if getattr(error, "request_id", None)
+                else ""
+            ),
         }
 
     actual = _payload_fields(payload)

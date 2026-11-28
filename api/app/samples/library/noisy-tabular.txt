@@ -4,3 +4,5 @@ patient:   PT-2014
 from:2026-10-01 to:2027-01-31
 services: 97153 => 32 units / week;  97155 => 25 units / authorization
 (week = monday through sunday)
+
+all names, identifiers and rates in this sample are fictional.

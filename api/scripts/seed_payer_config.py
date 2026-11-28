@@ -21,8 +21,8 @@ PAYER_CONFIGS = [
     ("Sunrise Health", "97153", 32, 8),
     ("Sunrise Health", "97155", 24, 8),
     ("Sunrise Health", "97156", 16, 8),
-    ("Northstar Care", "97153", 24, 4),
-    ("Northstar Care", "97155", 32, 4),
+    ("Northstar Care Coordination", "97153", 24, 4),
+    ("Northstar Care Coordination", "97155", 32, 4),
 ]
 
 
