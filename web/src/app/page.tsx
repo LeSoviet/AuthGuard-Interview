@@ -110,7 +110,7 @@ export default function Home() {
             ))}
           </ol>
           <p className="mt-10 text-sm text-muted">
-            3 free extractions per workspace. AuthGuard Pro includes 100 per
+            20 free extractions per workspace. AuthGuard Pro includes 100 per
             billing period, with Stripe in test mode.
           </p>
           <p className="mt-2 text-sm text-muted">

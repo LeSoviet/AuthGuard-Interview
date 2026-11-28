@@ -27,7 +27,7 @@ export function Paywall({ detail }: { detail: unknown }) {
       data-testid="paywall"
       className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
     >
-      <h2 className="text-lg font-semibold">You used all {quota?.limit ?? 3} free extractions</h2>
+      <h2 className="text-lg font-semibold">You used all {quota?.limit ?? 20} free extractions</h2>
       <p className="mt-2">
         AuthGuard Pro unlocks 100 extractions per billing period.{" "}
         {quota && (

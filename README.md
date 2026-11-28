@@ -3,7 +3,7 @@
 An ABA prior-authorization checker with Stripe billing (test mode): paste a
 synthetic prior-authorization letter, review and approve the extracted draft,
 upload a therapy-sessions CSV and get PASS / WARN / BLOCK per row with rule
-identifiers (R0-R8). Free plan: 3 extractions per workspace; Pro: 100 per
+identifiers (R0-R8). Free plan: 20 extractions per workspace; Pro: 100 per
 billing period.
 
 **Demo, not a payer system.** All payers, IDs and rates are fictional; every

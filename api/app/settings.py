@@ -19,8 +19,8 @@ ExtractorKind = Literal["groq", "fake"]
 WORKSPACE_COOKIE_NAME = "authguard_ws"
 WORKSPACE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365
 
-# Quota model from PLAN.md: 3 extractions per workspace lifetime, Pro: 100 per period.
-FREE_EXTRACTION_LIMIT = 3
+# Quota model: 20 free extractions per workspace lifetime, Pro: 100 per period.
+FREE_EXTRACTION_LIMIT = 20
 PRO_EXTRACTION_LIMIT = 100
 
 # Letter text is untrusted input: cap the length before it reaches any consumer.

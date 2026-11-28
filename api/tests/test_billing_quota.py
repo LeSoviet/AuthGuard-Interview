@@ -101,7 +101,7 @@ async def test_counting_ignores_released_events(client) -> None:  # noqa: ANN001
         assert used == 1
 
 
-async def test_free_limit_blocks_the_fourth_reservation(client) -> None:  # noqa: ANN001
+async def test_free_limit_blocks_the_next_reservation(client) -> None:  # noqa: ANN001
     workspace_id = await _workspace_id(client)
     session_factory = client._transport.app.state.session_factory  # noqa: SLF001
     async with session_factory() as session:
@@ -126,7 +126,7 @@ async def test_pro_plan_raises_the_limit(client) -> None:  # noqa: ANN001
         await session.commit()
         await commit_usage(session, used)
     async with session_factory() as session:
-        # One used unit is fine under Pro: free limit of 3 is not the ceiling.
+        # One used unit is fine under Pro: the free limit is not the ceiling.
         assert await usage_count(session, workspace_id, Plan.pro) == 1
         await reserve_usage(session, workspace_id)
         await session.commit()
@@ -157,13 +157,14 @@ async def test_concurrent_reserves_respect_the_limit(client) -> None:  # noqa: A
             await reserve_usage(session, workspace_id)
             await session.commit()
 
+    limit = limit_for_plan(Plan.free)
     outcomes = await asyncio.gather(
-        *(_reserve() for _ in range(5)),
+        *(_reserve() for _ in range(limit + 2)),
         return_exceptions=True,
     )
     denied = [e for e in outcomes if isinstance(e, QuotaExceededError)]
     accepted = [e for e in outcomes if not isinstance(e, BaseException)]
-    assert len(accepted) == limit_for_plan(Plan.free)
+    assert len(accepted) == limit
     assert len(denied) == 2
 
 

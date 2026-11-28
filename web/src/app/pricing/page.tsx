@@ -41,7 +41,7 @@ export default function PricingPage() {
             <h2 className="text-lg font-semibold">Free</h2>
             <p className="mt-1 text-3xl font-semibold">$0</p>
             <ul className="mt-4 space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
-              <li>3 extractions, lifetime</li>
+              <li>20 extractions, lifetime</li>
               <li>Unlimited session checks</li>
               <li>All rules (R0-R8)</li>
             </ul>

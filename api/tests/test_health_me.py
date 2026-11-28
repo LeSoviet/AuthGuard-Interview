@@ -5,6 +5,7 @@ from httpx import AsyncClient
 
 from app.billing import commit_usage, reserve_usage
 from app.db.models.subscription import Subscription
+from app.settings import FREE_EXTRACTION_LIMIT
 
 
 async def test_healthz(client) -> None:  # noqa: ANN001
@@ -19,7 +20,7 @@ async def test_me_defaults_to_free_plan(client: AsyncClient) -> None:
     body = response.json()
     assert body["plan"] == "free"
     assert body["usage"] == 0
-    assert body["limit"] == 3
+    assert body["limit"] == FREE_EXTRACTION_LIMIT
     assert body["workspace_id"]
 
 

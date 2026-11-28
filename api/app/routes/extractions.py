@@ -1,7 +1,7 @@
 """POST /api/extractions: letter text in, a reviewable draft out.
 
 Quota is atomic and honest (PLAN.md, Billing): reserve with a short workspace
-lock, release if the model fails, commit on success. Free = 3 lifetime, Pro =
+lock, release if the model fails, commit on success. Free = 20 lifetime, Pro =
 100 per period; the workspace daily cap guards the Groq rate limits.
 """
 

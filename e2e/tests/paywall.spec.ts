@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 
 // The test runner always starts in e2e/ (script or CI), so the API lives one level up.
 const API_DIR = path.resolve(process.cwd(), "..", "api");
+const FREE_LIMIT = 20;
 
 /** Repeats the demo letter, so each request uses one extraction. */
 async function extractOnce(page: import("@playwright/test").Page): Promise<void> {
@@ -12,9 +13,9 @@ async function extractOnce(page: import("@playwright/test").Page): Promise<void>
   await page.getByTestId("extract-button").click();
 }
 
-test("the fourth extraction shows the paywall and checkout redirects", async ({ page }) => {
+test("the next extraction after the free limit shows the paywall and checkout redirects", async ({ page }) => {
   await page.goto("/demo");
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < FREE_LIMIT; attempt += 1) {
     await extractOnce(page);
     await expect(page.getByTestId("approve-button")).toBeVisible();
     await page.goto("/demo"); // fresh view keeps the same workspace cookie
@@ -37,7 +38,7 @@ test("the fourth extraction shows the paywall and checkout redirects", async ({ 
 
 test("a seeded Pro subscription lifts the paywall", async ({ page }) => {
   await page.goto("/demo");
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < FREE_LIMIT; attempt += 1) {
     await extractOnce(page);
     await expect(page.getByTestId("approve-button")).toBeVisible();
     await page.goto("/demo");
@@ -57,5 +58,5 @@ test("a seeded Pro subscription lifts the paywall", async ({ page }) => {
   await extractOnce(page);
   await expect(page.getByTestId("approve-button")).toBeVisible();
   const badge = await page.getByTestId("plan-badge").innerText();
-  expect(badge).toContain("4/100");
+  expect(badge).toContain(`${FREE_LIMIT + 1}/100`);
 });

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.db.models.subscription import Subscription
 from app.db.models.usage import UsageEvent, UsageState
 from app.dependencies import get_extractor
+from app.settings import FREE_EXTRACTION_LIMIT
 
 _TEXT = "Authorization number: AU-2026-441707 / Patient reference: PT-1001 / Sunrise Health"
 
@@ -37,19 +38,23 @@ def _override(app: FastAPI, *, failing: bool) -> None:
 
 async def test_free_extractions_then_402_paywall(client, app: FastAPI) -> None:  # noqa: ANN001
     _override(app, failing=False)
-    for _ in range(3):
+    for _ in range(FREE_EXTRACTION_LIMIT):
         assert (await _extract(client)).status_code == 201
 
-    fourth = await _extract(client)
-    assert fourth.status_code == 402
-    detail = fourth.json()["detail"]
+    exceeded = await _extract(client)
+    assert exceeded.status_code == 402
+    detail = exceeded.json()["detail"]
     assert detail["error"] == "quota_exceeded"
     assert detail["plan"] == "free"
-    assert detail["usage"] == 3
-    assert detail["limit"] == 3
+    assert detail["usage"] == FREE_EXTRACTION_LIMIT
+    assert detail["limit"] == FREE_EXTRACTION_LIMIT
 
     me = (await client.get("/api/me")).json()
-    assert (me["usage"], me["limit"], me["plan"]) == (3, 3, "free")
+    assert (me["usage"], me["limit"], me["plan"]) == (
+        FREE_EXTRACTION_LIMIT,
+        FREE_EXTRACTION_LIMIT,
+        "free",
+    )
 
 
 async def test_daily_cap_returns_429(client, app: FastAPI) -> None:  # noqa: ANN001
@@ -72,13 +77,13 @@ async def test_failed_extraction_releases_the_reservation(client, app: FastAPI) 
     assert failed.status_code == 503
     assert failed.json()["detail"] == "extraction_unavailable"
 
-    # _failed extraction must not consume quota: two more free spots remain.
+    # A failed extraction must not consume quota: the rest of the free spots remain.
     _override(app, failing=False)
-    assert (await _extract(client)).status_code == 201
-    assert (await _extract(client)).status_code == 201
+    for _ in range(FREE_EXTRACTION_LIMIT - 1):
+        assert (await _extract(client)).status_code == 201
     assert (await _extract(client)).status_code == 402
     me = (await client.get("/api/me")).json()
-    assert me["usage"] == 3
+    assert me["usage"] == FREE_EXTRACTION_LIMIT
 
 
 async def test_pro_plan_lifts_the_paywall(client, app: FastAPI) -> None:  # noqa: ANN001
@@ -86,7 +91,7 @@ async def test_pro_plan_lifts_the_paywall(client, app: FastAPI) -> None:  # noqa
     workspace_id = uuid.UUID((await client.get("/api/me")).json()["workspace_id"])
     session_factory = app.state.session_factory
 
-    for _ in range(3):
+    for _ in range(FREE_EXTRACTION_LIMIT):
         assert (await _extract(client)).status_code == 201
     assert (await _extract(client)).status_code == 402
 
@@ -102,10 +107,14 @@ async def test_pro_plan_lifts_the_paywall(client, app: FastAPI) -> None:  # noqa
         )
         await session.commit()
 
-    # Pro works against its own window (100 per period): the 4th draft lands.
+    # Pro works against its own window (100 per period): the next draft lands.
     assert (await _extract(client)).status_code == 201
     me = (await client.get("/api/me")).json()
-    assert (me["plan"], me["limit"], me["usage"]) == ("pro", 100, 4)
+    assert (me["plan"], me["limit"], me["usage"]) == (
+        "pro",
+        100,
+        FREE_EXTRACTION_LIMIT + 1,
+    )
 
 
 async def test_released_events_never_count_toward_usage(client, app: FastAPI) -> None:  # noqa: ANN001
