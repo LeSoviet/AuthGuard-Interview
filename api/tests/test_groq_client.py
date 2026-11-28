@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -92,13 +93,41 @@ async def test_strict_schema_is_sent_and_response_validated() -> None:
     assert payload.start_date.value == "2026-10-01"
 
 
+async def test_request_reserves_room_for_reasoning_tokens() -> None:
+    # A truncated JSON answer comes back as 400 json_validate_failed, so the
+    # thinking budget and the answer must both fit in max_completion_tokens.
+    extractor, completions = _extractor()
+    await extractor.extract("any letter body")
+    [call] = completions.calls
+    assert call["reasoning_effort"] == "low"
+    assert call["include_reasoning"] is False
+    assert call["max_completion_tokens"] >= 4096
+
+
+async def test_units_must_be_an_integer() -> None:
+    numeric_string = json.loads(json.dumps(_VALID_PAYLOAD))
+    numeric_string["lines"] = [
+        {
+            "cpt_code": {"value": "97153", "quote": "CPT 97153: 40 units per week"},
+            "units_approved": {"value": "40", "quote": "CPT 97153: 40 units per week"},
+            "period": {"value": "per_week", "quote": "40 units per week"},
+        }
+    ]
+    extractor, _completions = _extractor(content=json.dumps(numeric_string))
+    payload = await extractor.extract("letter")
+    # The schema asks for an integer; a numeric string is coerced, not dropped.
+    assert payload.lines[0].units_approved.value == 40
+
+
 async def test_input_is_capped_before_leaving_the_process() -> None:
     extractor, completions = _extractor()
     await extractor.extract("x" * (INPUT_MAX_CHARS + 500))
     [call] = completions.calls
     letter = call["messages"][1]["content"]
-    prompt_prefix = len("Extract the authorization fields from this letter:\n\n")
-    assert len(letter) <= INPUT_MAX_CHARS + prompt_prefix
+    # The wrapper text is fixed; the capped letter contributes exactly the cap.
+    body = re.search(r"<letter>\n(.*)\n</letter>", letter, re.DOTALL)
+    assert body is not None
+    assert len(body[1]) == INPUT_MAX_CHARS
 
 
 async def test_unparseable_model_output_raises_for_the_caller() -> None:

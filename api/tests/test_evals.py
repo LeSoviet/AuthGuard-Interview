@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from app.extraction.fake import FakeExtractor
 from app.extraction.provider import ExtractedPayload
 from app.settings import Settings
-from scripts.run_evals import RESULTS_PATH, gold_cases, run
+from scripts.run_evals import RESULTS_PATH, gold_cases, run, write_results
 
 
 class _Failing:
@@ -42,7 +43,7 @@ def test_failed_extractions_are_recorded_not_swallowed() -> None:
     assert "RuntimeError" in first["parse_error"]
 
 
-def test_results_json_is_writable_and_valid() -> None:
+def test_results_json_is_writable_and_valid(tmp_path: Path) -> None:
     report = run(_fake_baseline(), gold_cases())
     payload = {
         "extractor": "fake",
@@ -50,9 +51,15 @@ def test_results_json_is_writable_and_valid() -> None:
         "recorded_at": "2026-11-28T00:00:00+00:00",
         **report,
     }
-    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    RESULTS_PATH.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    loaded = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    target = tmp_path / "results.json"
+    write_results(payload, target)
+    loaded = json.loads(target.read_text(encoding="utf-8"))
     assert loaded["extractor"] == "fake"
     assert loaded["totals"]["cases"] == 17
     assert Settings().groq_model  # the runner records the same model setting
+
+
+def test_default_results_path_is_the_committed_artifact() -> None:
+    # The real path stays the repo's evals/results.json; only tests redirect it.
+    assert RESULTS_PATH.name == "results.json"
+    assert RESULTS_PATH.parent.name == "evals"

@@ -139,6 +139,21 @@ def _payload_quotes(payload: ExtractedPayload) -> list[tuple[str, str | int | No
     return pairs
 
 
+def _error_label(error: BaseException) -> str:
+    """Error class plus the provider code. Never the message: it can echo output.
+
+    AGENTS.md rule 2: letter text, prompts and model output never reach a log or
+    a results file, and provider error messages can embed the failed generation.
+    """
+    label = type(error).__name__
+    body = getattr(error, "body", None)
+    code = body.get("error", {}).get("code") if isinstance(body, dict) else None
+    if isinstance(code, str) and code:
+        return f"{label} [{code}]"
+    request_id = getattr(error, "request_id", None)
+    return f"{label} ({request_id})" if request_id else label
+
+
 def score_case(case: GoldCase, extractor: Extractor) -> dict:
     """Field accuracy, invented fields, unverified quotes and injection guard."""
     try:
@@ -151,14 +166,7 @@ def score_case(case: GoldCase, extractor: Extractor) -> dict:
             "invented_fields": 0,
             "unverified_quotes": 0,
             "injection_safe": case.category != "prompt_injection",
-            # Never persist error text: only the class and, when present, the
-            # provider request id (AGENTS.md rule 2).
-            "parse_error": type(error).__name__
-            + (
-                f" ({getattr(error, 'request_id', '')})"
-                if getattr(error, "request_id", None)
-                else ""
-            ),
+            "parse_error": _error_label(error),
         }
 
     actual = _payload_fields(payload)
@@ -222,6 +230,12 @@ def run(extractor: Extractor, cases: Sequence[GoldCase]) -> dict:
     return {"totals": totals, "cases": scored}
 
 
+def write_results(results: dict, path: Path = RESULTS_PATH) -> None:
+    """Persist one run. Tests pass their own path so a gate never clobbers a real run."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--extractor", choices=["fake", "groq"], default="fake")
@@ -245,8 +259,7 @@ def main(argv: list[str] | None = None) -> None:
         "recorded_at": datetime.now(tz=UTC).isoformat(timespec="seconds"),
         **report,
     }
-    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    RESULTS_PATH.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    write_results(results)
 
     totals = report["totals"]
     print(f"Extractor: {args.extractor} ({results['model']})")

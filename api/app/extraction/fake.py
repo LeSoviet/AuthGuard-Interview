@@ -7,7 +7,14 @@ verification behaves like the real flow (hard rule 11: refuses production).
 
 from __future__ import annotations
 
-from app.extraction.provider import ExtractedField, ExtractedLine, ExtractedPayload
+from app.extraction.provider import (
+    ExtractedField,
+    ExtractedLine,
+    ExtractedPayload,
+    Period,
+    PeriodField,
+    UnitsField,
+)
 from app.extraction.verify import normalize
 from app.samples.library import LibraryCase, case_for_text
 
@@ -31,6 +38,14 @@ def _null_field() -> ExtractedField:
     return ExtractedField(value=None, quote=None)
 
 
+def _units(value: int, quote: str | None) -> UnitsField:
+    return UnitsField(value=value, quote=quote)
+
+
+def _period(value: str, quote: str | None) -> PeriodField:
+    return PeriodField(value=Period(value), quote=quote)
+
+
 def golden_payload() -> ExtractedPayload:
     """Return the golden demo letter, fully extracted."""
     return ExtractedPayload(
@@ -42,13 +57,13 @@ def golden_payload() -> ExtractedPayload:
         lines=[
             ExtractedLine(
                 cpt_code=_field("97153", _GOLDEN_LINE_97153_QUOTE),
-                units_approved=_field(40, _GOLDEN_LINE_97153_QUOTE),
-                period=_field("per_week", "40 units per week"),
+                units_approved=_units(40, _GOLDEN_LINE_97153_QUOTE),
+                period=_period("per_week", "40 units per week"),
             ),
             ExtractedLine(
                 cpt_code=_field("97155", _GOLDEN_LINE_97155_QUOTE),
-                units_approved=_field(100, _GOLDEN_LINE_97155_QUOTE),
-                period=_field("per_auth", "100 units per authorization"),
+                units_approved=_units(100, _GOLDEN_LINE_97155_QUOTE),
+                period=_period("per_auth", "100 units per authorization"),
             ),
         ],
     )
@@ -75,10 +90,10 @@ def _case_payload(case: LibraryCase) -> ExtractedPayload:
         line_quote = quotes.get("lines", [])[index] if quotes.get("lines") else {}
         return ExtractedLine(
             cpt_code=_field(expected_line["cpt_code"], line_quote.get("cpt_code")),
-            units_approved=_field(
+            units_approved=_units(
                 expected_line["units_approved"], line_quote.get("units_approved")
             ),
-            period=_field(expected_line["period"], line_quote.get("period")),
+            period=_period(expected_line["period"], line_quote.get("period")),
         )
 
     return ExtractedPayload(
