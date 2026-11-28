@@ -1,0 +1,11 @@
+AUTHORIZATION LETTER
+Bayline Therapy Network (demo payer)
+Authorization number: AU-2026-441721
+
+Patient: PT-2011
+Service window: 2026-08-01 to 2026-12-15
+
+AUTHORIZED SERVICES
+(no service lines listed; the payer will issue a rider with the approved units)
+
+All names, identifiers and rates in this sample are fictional.

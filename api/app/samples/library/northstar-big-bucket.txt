@@ -1,0 +1,13 @@
+AUTHORIZATION LETTER
+Northstar Care Coordination
+Authorization number: AU-2026-441714
+
+Patient: PT-2004
+Coverage: 2026-09-01 through 2026-12-31
+
+AUTHORIZED SERVICES
+- CPT 97153: 100 units per authorization (one shared bucket)
+
+Units not used within the coverage period do not carry over.
+
+All names, identifiers and rates in this sample are fictional.

@@ -1,13 +1,15 @@
-"""Fixture extractor: returns known payloads for committed sample letters.
+"""Fixture extractor: replays committed fixture letters (library + golden).
 
-E2E and offline development run with EXTRACTOR=fake so no Groq quota is spent
-(AGENTS.md hard rule 11: refuses to construct under APP_ENV=production).
+E2E and offline development run with EXTRACTOR=fake: no Groq quota is spent
+and every fixture letter yields the exact expected fields and quotes, so quote
+verification behaves like the real flow (hard rule 11: refuses production).
 """
 
 from __future__ import annotations
 
 from app.extraction.provider import ExtractedField, ExtractedLine, ExtractedPayload
 from app.extraction.verify import normalize
+from app.samples.library import LibraryCase, case_for_text
 
 _GOLDEN_AUTH_NUMBER = "AU-2026-441707"
 
@@ -64,6 +66,31 @@ def empty_payload() -> ExtractedPayload:
     )
 
 
+def _case_payload(case: LibraryCase) -> ExtractedPayload:
+    expected = case.expected
+    quotes = case.quotes
+
+    def line(index: int) -> ExtractedLine:
+        expected_line = expected["lines"][index]
+        line_quote = quotes.get("lines", [])[index] if quotes.get("lines") else {}
+        return ExtractedLine(
+            cpt_code=_field(expected_line["cpt_code"], line_quote.get("cpt_code")),
+            units_approved=_field(
+                expected_line["units_approved"], line_quote.get("units_approved")
+            ),
+            period=_field(expected_line["period"], line_quote.get("period")),
+        )
+
+    return ExtractedPayload(
+        patient_ref=_field(expected["patient_ref"], quotes.get("patient_ref")),
+        payer=_field(expected["payer"], quotes.get("payer")),
+        auth_number=_field(expected["auth_number"], quotes.get("auth_number")),
+        start_date=_field(expected["start_date"], quotes.get("start_date")),
+        end_date=_field(expected["end_date"], quotes.get("end_date")),
+        lines=[line(index) for index in range(len(expected["lines"]))],
+    )
+
+
 class FakeExtractor:
     def __init__(self, *, app_env: str) -> None:
         # Hard rule 11: the fake extractor must refuse to run in production.
@@ -76,4 +103,7 @@ class FakeExtractor:
         # "EXTRACTOR=fake returns fixtures for the sample letters" (PLAN.md, Testing).
         if self._golden_marker in normalize(text):
             return golden_payload()
+        case = case_for_text(text)
+        if case is not None:
+            return _case_payload(case)
         return empty_payload()

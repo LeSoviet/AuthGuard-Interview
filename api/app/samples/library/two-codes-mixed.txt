@@ -1,0 +1,12 @@
+AUTHORIZATION SUMMARY
+Northstar Care Coordination
+Authorization number: AU-2026-441722
+
+Patient: PT-2012
+Valid: 2026-10-01 through 2027-01-31
+
+APPROVED SERVICES
+- CPT 97153: 30 units per week
+- CPT 97155: 40 units per authorization
+
+All names, identifiers and rates in this sample are fictional.

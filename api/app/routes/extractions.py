@@ -1,15 +1,24 @@
 """POST /api/extractions: letter text in, a reviewable draft out.
 
-Quota (402 quota_exceeded, 429 daily cap) is enforced by lane C in phase 1 with
-the reserve/commit/release ledger; the stub below always succeeds so the web
-lane has realistic data.
+Quota is atomic and honest (PLAN.md, Billing): reserve with a short workspace
+lock, release if the model fails, commit on success. Free = 3 lifetime, Pro =
+100 per period; the workspace daily cap guards the Groq rate limits.
 """
 
-from fastapi import APIRouter
+from __future__ import annotations
 
+from fastapi import APIRouter, HTTPException
+
+from app.billing import (
+    DailyCapExceededError,
+    QuotaExceededError,
+    commit_usage,
+    release_usage,
+    reserve_usage,
+)
 from app.db.models.prior_auth import AuthorizationPeriod, PriorAuth, PriorAuthLine, PriorAuthStatus
 from app.db.session import SessionDep
-from app.dependencies import ExtractorDep, WorkspaceDep
+from app.dependencies import ExtractorDep, SettingsDep, WorkspaceDep
 from app.extraction import drafting
 from app.schemas.extraction import DraftAuthorization, ExtractionRequest
 
@@ -22,10 +31,36 @@ async def create_extraction(
     workspace: WorkspaceDep,
     session: SessionDep,
     extractor: ExtractorDep,
+    settings: SettingsDep,
 ) -> DraftAuthorization:
-    # TODO(lane B/C, phase 1): reserve usage before the model call (402/429 when
-    # over quota or daily cap), commit on success, release on failure.
-    payload = await extractor.extract(body.text)
+    try:
+        # Short transaction: the workspace row lock is held only until commit.
+        reservation = await reserve_usage(
+            session, workspace.id, daily_cap=settings.daily_extraction_cap
+        )
+        await session.commit()
+    except QuotaExceededError as error:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "error": "quota_exceeded",
+                "plan": error.plan.value,
+                "usage": error.usage,
+                "limit": error.limit,
+            },
+        ) from error
+    except DailyCapExceededError as error:
+        raise HTTPException(status_code=429, detail={"error": "daily_cap_exceeded"}) from error
+
+    try:
+        payload = await extractor.extract(body.text)
+    except Exception as error:
+        # The reservation was already persisted: release it so failures are free.
+        await release_usage(session, reservation)
+        await session.commit()
+        raise HTTPException(status_code=503, detail="extraction_unavailable") from error
+
+    await commit_usage(session, reservation)
     values = drafting.parse_draft_values(payload)
     draft = PriorAuth(
         workspace_id=workspace.id,

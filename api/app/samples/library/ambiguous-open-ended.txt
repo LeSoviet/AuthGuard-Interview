@@ -1,0 +1,13 @@
+AUTHORIZATION SUMMARY
+Bayline Therapy Network (demo payer)
+Authorization number: AU-2026-441717
+
+Patient: PT-2007
+Service window: starts 2026-09-01 and remains effective until further notice
+
+AUTHORIZED SERVICES
+- CPT 97153: 24 units per week
+
+Open-ended authorization; review quarterly.
+
+All names, identifiers and rates in this sample are fictional.

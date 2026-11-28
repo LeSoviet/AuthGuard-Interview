@@ -1,0 +1,15 @@
+PRIOR AUTHORIZATION LETTER
+Sunrise Health - Behavioral Health Network
+Authorization number: AU-2026-441723
+
+Patient reference: PT-2013
+Coverage period: 2026-09-01 through 2026-12-31
+
+AUTHORIZED SERVICES
+- CPT 97153 (Adaptive Behavior Treatment by Protocol): 36 units per week
+- CPT 97155 (Adaptive Behavior Treatment with Family): 50 units per authorization
+- CPT 97156 (Group treatment): 12 units per authorization
+
+Combination of weekly and period buckets.
+
+All names, identifiers and rates in this sample are fictional.

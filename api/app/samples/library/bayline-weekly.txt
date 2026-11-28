@@ -1,0 +1,13 @@
+LETTER OF AUTHORIZATION
+Bayline Therapy Network (demo payer)
+Authorization number: AU-2026-441713
+
+Patient reference: PT-2003
+Service window: 2026-08-01 to 2026-10-31
+
+AUTHORIZED SERVICES
+- CPT 97153 (Protocol treatment): 30 units per week
+
+Authorization does not guarantee payment.
+
+All names, identifiers and rates in this sample are fictional.
