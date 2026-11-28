@@ -125,10 +125,13 @@ await freePort();
 if (target === "api") {
   const apiDir = path.join(repoRoot, "api");
   const uv = isWindows ? "uv.exe" : "uv";
-  console.log(`starting api on http://127.0.0.1:${port}`);
+  const reload = process.env.RELOAD === "1" ? ["--reload"] : [];
+  console.log(
+    `starting api on http://127.0.0.1:${port}${reload.length ? " with reload" : ""}`,
+  );
   child = spawn(
     uv,
-    ["run", "uvicorn", "app.main:app", "--reload", "--port", String(port)],
+    ["run", "uvicorn", "app.main:app", ...reload, "--port", String(port)],
     { cwd: apiDir, env: { ...process.env, PORT: String(port) }, stdio: "inherit" },
   );
 } else {

@@ -74,9 +74,10 @@ npm run dev     # web on :3000; frees the port first
 ```
 
 Both launchers stop whatever is listening on their port before starting, so a
-stale dev server cannot block a restart. Set `PORT` to use another port
-(`$env:PORT=8010; npm run start` in PowerShell, `PORT=8010 npm run start` in
-bash).
+stale dev server cannot block a restart. The API runs without reload so a Stripe
+webhook is not lost during a file save; use `$env:RELOAD=1; npm run start`
+(PowerShell) or `RELOAD=1 npm run start` (bash) while editing. Set `PORT` to use
+another port (`$env:PORT=8010; npm run start` in PowerShell).
 
 The compose file maps `${POSTGRES_PORT:-5432}:5432`. If 5432 is already taken
 (for example by a native PostgreSQL service), put `POSTGRES_PORT=5433` in a root

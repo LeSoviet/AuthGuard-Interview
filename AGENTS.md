@@ -28,6 +28,7 @@ No LLM call may produce or change a PASS / WARN / BLOCK result.
 ## Commands
 `bash scripts/check.sh` runs lint, type checks and tests. Run it before saying a task is done.
 `npm run start` starts the API and `npm run dev` the web app; both free their port first.
+`npm run start` runs without reload so a webhook is never dropped mid-file-save; use `$env:RELOAD=1; npm run start` while editing.
 `bash scripts/e2e.sh` runs Playwright. It is paused in CI for now; do not run it unless asked.
 
 ## Hard rules
