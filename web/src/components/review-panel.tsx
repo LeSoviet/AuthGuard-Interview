@@ -71,7 +71,7 @@ export function ReviewPanel({
     (paths: string[]) => {
       setConfirmed((current) => [...current, ...paths]);
       void api
-        .patchAuthorization(draft.id, { confirm: [paths[0]] })
+        .patchAuthorization(draft.id, { confirm: paths })
         .catch(() => setError("Could not save the confirmation."));
     },
     [draft.id],
