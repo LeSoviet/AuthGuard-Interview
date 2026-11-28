@@ -1,0 +1,8 @@
+{
+  "name": "authguard",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/serve.mjs api",
+    "dev": "node scripts/serve.mjs web"
+  }
+}

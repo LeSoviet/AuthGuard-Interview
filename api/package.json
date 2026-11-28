@@ -1,0 +1,7 @@
+{
+  "name": "authguard-api-dev",
+  "private": true,
+  "scripts": {
+    "start": "node ../scripts/serve.mjs api"
+  }
+}

@@ -17,6 +17,9 @@ node_modules/
 .next/
 out/
 .turbo/
+# Dev launcher packages have no dependencies; a lockfile here is noise.
+/package-lock.json
+/api/package-lock.json
 
 # Playwright
 playwright-report/
