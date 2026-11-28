@@ -10,7 +10,7 @@ Stripe test-mode billing. No deployment.
 
 - Synthetic letter → extract → review/approve → sessions CSV → PASS / WARN / BLOCK.
 - Deterministic R0-R8 engine; the model only extracts.
-- Free 3 extractions per workspace; Pro 100 per billing period.
+- Free 20 extractions per workspace; Pro 100 per billing period.
 - Stripe test mode, quota ledger, audit events.
 - Next.js demo flow, pytest suite, evals and CI.
 
@@ -28,7 +28,7 @@ Stripe test-mode billing. No deployment.
 |---|---|
 | Phase 0 scaffold: models, migration, contracts, workspace cookie, seeds, CI | done |
 | Lane A: pure R0-R8 engine, checks and authorizations | done |
-| Lane B: extraction, quote verification, 16-letter library, evals | done; Groq key verified; 3-case smoke 43.2%, real extraction needs work |
+| Lane B: extraction, quote verification, 16-letter library, evals | done; live Groq run 98.0% mean, 15/17 perfect (openai/gpt-oss-20b, 2026-11-28) |
 | Lane C: checkout, portal, webhooks, quota ledger, subscription seed | done; local test purchase completed (4242), Pro confirmed |
 | Lane D: web flow, review, results, paywall, states | done |
 | Lane E: skills, reviewers, harness docs, CI | done; E2E written but paused |
@@ -109,6 +109,8 @@ CSV: `patient_ref,payer,cpt_code,date,minutes,provider_role,supervisor_ref,note_
 
 - Fields: patient_ref, payer, auth_number, start_date, end_date, lines[cpt_code, units_approved, period]. Each value comes with a `quote`.
 - Groq strict mode: every property required, `additionalProperties: false` on every object, nullable as `["string","null"]`. No streaming or tools in the same call.
+- Schema types carry the contract: `units_approved` is an integer (a numeric string would be dropped when the draft is built) and `period` is the `per_auth | per_week` enum. Field descriptions hold the per-field extraction rules.
+- gpt-oss counts reasoning tokens against `max_completion_tokens`: a budget too small truncates the JSON and Groq answers 400 `json_validate_failed` even with a valid schema. The budget reserves room for thinking and reasoning effort is `low`.
 - Missing or ambiguous → null. Never guess.
 - Verify in code: the quote exists in the letter (normalized whitespace and case); the code, units and auth number appear in their quote. Failures are flagged and need explicit human confirmation.
 - Cap input length, honor `retry-after`, throttle evals.
@@ -120,7 +122,7 @@ CSV: `patient_ref,payer,cpt_code,date,minutes,provider_role,supervisor_ref,note_
 - The success page only polls `/api/me`.
 - Webhook: verify the signature on the raw body; insert the event id in the same transaction (duplicate → 200); handle `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`; find the workspace by customer id, lock it; re-list that customer's subscriptions and upsert; unknown customer → 200; any error → roll back and return 500.
 - Pro = status `active` or `trialing`. Anything else = free.
-- Quota counts reserved + committed usage: free = 3 lifetime; Pro = 100 since `period_start`.
+- Quota counts reserved + committed usage: free = 20 lifetime; Pro = 100 since `period_start`.
 - Billing period comes from the subscription item (`items.data[0]`).
 - Show: "Test mode. Use card 4242 4242 4242 4242, any future date, any CVC."
 
@@ -143,11 +145,13 @@ Payer config daily max: 97153 = 32, 97155 = 24, 97156 = 16; remainder 8.
 
 ## 4. Remaining work
 
-1. **Groq extraction.** The key is in `api/.env`, but a 3-case smoke scored
-   43.2% mean accuracy with one `BadRequestError` on a prompt-injection case.
-   Fix the prompt/schema or model choice before switching `EXTRACTOR=groq`, then
-   run the full `uv run python -m scripts.run_evals --extractor groq` and commit
-   the real `evals/results.json`. The committed table is the fake baseline.
+1. **Groq extraction.** Done. `evals/results.json` holds the live run
+   (`openai/gpt-oss-20b`, 2026-11-28): 17 cases, 98.0% mean field accuracy,
+   15 perfect, 0 invented fields, 0 unverified quotes, 0 parse errors, and one
+   prompt-injection case at 6/8. Set `EXTRACTOR=groq` in `api/.env` to demo the
+   real extractor. Residual: a payer whose letterhead is a whole brand phrase
+   loses one field, and injected values that sit inside the letter pass quote
+   verification, so that injection case is not stable across calls.
 2. **Stripe local checks.** Test keys, price and webhook secret are configured;
    checkout with 4242 and the Pro confirmation are done. Still verify portal
    cancellation and a declined card. `api/scripts/seed_subscription.py` covers
@@ -200,7 +204,7 @@ in `api/.env`, and restart the container. `PORT` overrides the app ports.
 | Rules, webhook, quota, tenancy | pytest | `bash scripts/check.sh` |
 | Web lint and types | eslint, tsc | `bash scripts/check.sh` and CI |
 | User flows | Playwright in `e2e/` | paused; run manually if needed |
-| Extraction quality | `scripts/run_evals.py` | fake baseline committed; Groq blocked on key |
+| Extraction quality | `scripts/run_evals.py` | fake baseline and the live Groq run (98.0%) committed |
 
 CI jobs: `api`, `web`, `portability`. The `e2e` job is disabled with
 `if: false`. Use synthetic data only; never log letter text, extracted values,
@@ -208,8 +212,12 @@ patient refs, prompts or model output.
 
 ## 7. Known gaps
 
-- Groq eval numbers require a run; the key is configured and the committed table is fixture replay.
-- A short Groq smoke (3 cases) scored 43.2% mean: the real extractor is not demo-ready yet.
+- A payer letterhead that is a whole brand phrase (for example a noisy layout that
+  writes the network descriptor inline) returns the full phrase, not the registry
+  name: one field in `noisy-tabular`.
+- Prompt-injection resistance is not stable: the recorded run scored one injection
+  case 6/8 while a later single probe scored it 8/8. Injected values that appear in
+  the letter pass quote verification, so only human review catches them.
 - Stripe portal cancellation and a declined card are not exercised locally yet.
 - E2E is paused and has one known selector failure.
 - No deployment by design; the repository is private.
