@@ -3,6 +3,9 @@
 # Runs the API gate (lint, types, tests) and the web gate when it exists.
 set -euo pipefail
 
+# uv installs to ~/.local/bin, which is missing from non-login bash (plugin/CI).
+command -v uv >/dev/null 2>&1 || export PATH="$HOME/.local/bin:$PATH"
+
 cd "$(dirname "$0")"
 cd ../api
 

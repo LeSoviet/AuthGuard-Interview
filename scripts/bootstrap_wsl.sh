@@ -41,3 +41,14 @@ echo "WSL bootstrap complete."
 uv --version
 node -v
 psql --version
+
+# Playwright (E2E) needs system Chromium libraries; install once.
+if command -v npx >/dev/null 2>&1 && ! dpkg -s libnspr4 >/dev/null 2>&1; then
+  repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+  if [ -f "$repo_root/e2e/package.json" ]; then
+    echo "Installing Playwright chromium system dependencies..."
+    (cd "$repo_root/e2e" \
+      && sudo -n env DEBIAN_FRONTEND=noninteractive npx playwright install-deps chromium >/dev/null 2>&1) \
+      || echo "warn: chromium deps not installed; run 'cd e2e && sudo npx playwright install-deps chromium'"
+  fi
+fi
