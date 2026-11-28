@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useState } from "react";
 import type { ApiError, DraftAuthorization, Evidence } from "@/lib/api";
 import { api } from "@/lib/api";
+
+export type ReviewPanelHandle = {
+  approve: () => Promise<void>;
+};
 
 /** A flagged quote needs explicit human confirmation before approval. */
 function FieldRow({
@@ -56,13 +60,15 @@ function FieldRow({
   );
 }
 
-export function ReviewPanel({
-  draft,
-  onApproved,
-}: {
-  draft: DraftAuthorization;
-  onApproved: (draft: DraftAuthorization) => void;
-}) {
+export const ReviewPanel = forwardRef<
+  ReviewPanelHandle,
+  {
+    draft: DraftAuthorization;
+    onApproved: (draft: DraftAuthorization) => void;
+    hideAction?: boolean;
+    onBusyChange?: (busy: boolean) => void;
+  }
+>(function ReviewPanel({ draft, onApproved, hideAction = false, onBusyChange }, ref) {
   const [confirmed, setConfirmed] = useState<string[]>(draft.id ? [] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,19 +83,6 @@ export function ReviewPanel({
     [draft.id],
   );
 
-  const approve = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      onApproved(await api.approve(draft.id));
-    } catch (requestError) {
-      const apiError = requestError as ApiError;
-      detail(apiError);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const detail = (apiError: ApiError) => {
     if (apiError.status === 422 && typeof apiError.detail === "object") {
       const missing = (apiError.detail as { missing_fields?: string[] }).missing_fields ?? [];
@@ -99,13 +92,30 @@ export function ReviewPanel({
     }
   };
 
+  const approve = async () => {
+    setBusy(true);
+    onBusyChange?.(true);
+    setError(null);
+    try {
+      onApproved(await api.approve(draft.id));
+    } catch (requestError) {
+      const apiError = requestError as ApiError;
+      detail(apiError);
+    } finally {
+      setBusy(false);
+      onBusyChange?.(false);
+    }
+  };
+
+  useImperativeHandle(ref, () => ({ approve }));
+
   return (
     <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
       <h2 className="text-lg font-semibold">
         Review the draft{" "}
         <span className="text-sm font-normal text-zinc-500">{draft.status}</span>
       </h2>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
         <FieldRow label="Patient ref" evidence={draft.patient_ref} path="patient_ref" confirmed={confirmed.includes("patient_ref")} onConfirm={confirm} />
         <FieldRow label="Payer" evidence={draft.payer} path="payer" confirmed={confirmed.includes("payer")} onConfirm={confirm} />
         <FieldRow label="Auth number" evidence={draft.auth_number} path="auth_number" confirmed={confirmed.includes("auth_number")} onConfirm={confirm} />
@@ -113,21 +123,23 @@ export function ReviewPanel({
         <FieldRow label="End date" evidence={draft.end_date} path="end_date" confirmed={confirmed.includes("end_date")} onConfirm={confirm} />
       </ul>
       {draft.lines.map((line, index) => (
-        <ul key={index} className="mt-3 space-y-2 border-t border-dashed border-zinc-200 pt-3 dark:border-zinc-800">
+        <ul key={index} className="mt-3 grid gap-x-6 gap-y-2 border-t border-dashed border-zinc-200 pt-3 dark:border-zinc-800 sm:grid-cols-3">
           <FieldRow label={`Line ${index + 1} · CPT`} evidence={line.cpt_code} path={`lines[${index}].cpt_code`} confirmed={confirmed.includes(`lines[${index}].cpt_code`)} onConfirm={confirm} />
           <FieldRow label={`Line ${index + 1} · Units`} evidence={line.units_approved} path={`lines[${index}].units_approved`} confirmed={confirmed.includes(`lines[${index}].units_approved`)} onConfirm={confirm} />
           <FieldRow label={`Line ${index + 1} · Period`} evidence={line.period} path={`lines[${index}].period`} confirmed={confirmed.includes(`lines[${index}].period`)} onConfirm={confirm} />
         </ul>
       ))}
-      <button
-        type="button"
-        data-testid="approve-button"
-        onClick={approve}
-        disabled={busy || draft.status !== "draft"}
-        className="mt-4 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 hover:bg-green-800"
-      >
-        {busy ? "Approving…" : draft.status === "approved" ? "Approved ✓" : "Approve as correct"}
-      </button>
+      {!hideAction && (
+        <button
+          type="button"
+          data-testid="approve-button"
+          onClick={approve}
+          disabled={busy || draft.status !== "draft"}
+          className="mt-4 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 hover:bg-green-800"
+        >
+          {busy ? "Approving…" : draft.status === "approved" ? "Approved ✓" : "Approve as correct"}
+        </button>
+      )}
       <p className="mt-2 text-xs text-zinc-500">
         Approving writes an audit event and locks the fields for session checks.
       </p>
@@ -138,4 +150,4 @@ export function ReviewPanel({
       )}
     </div>
   );
-}
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ApiError,
   CheckRowResult,
@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { PlanBadge, useWorkspace } from "@/components/plan-badge";
 import { Paywall } from "@/components/paywall";
 import { ReviewPanel } from "@/components/review-panel";
+import type { ReviewPanelHandle } from "@/components/review-panel";
 
 const OUTCOME_STYLES: Record<string, string> = {
   PASS: "bg-pass-soft text-pass",
@@ -139,6 +140,9 @@ export default function DemoPage() {
   const [quota, setQuota] = useState<{ status: number; detail: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const [approving, setApproving] = useState(false);
+  const reviewRef = useRef<ReviewPanelHandle>(null);
 
   const loadSamples = useCallback(async () => {
     setSamplesLoading(true);
@@ -160,6 +164,7 @@ export default function DemoPage() {
       const result = await api.extract(letterText);
       setDraft(result as DraftAuthorization);
       setRun(null);
+      setStep(1);
       await refresh();
     } catch (requestError) {
       const apiError = requestError as ApiError;
@@ -180,13 +185,25 @@ export default function DemoPage() {
     setBusy(true);
     setError(null);
     try {
-      setRun(await api.runCheck(csv));
+      const result = await api.runCheck(csv);
+      setRun(result);
+      setStep(3);
     } catch {
       setError("The CSV upload failed. Check the header and row values.");
     } finally {
       setBusy(false);
     }
   }, [csv]);
+
+  const startOver = useCallback(() => {
+    setLetterText("");
+    setDraft(null);
+    setCsv("");
+    setRun(null);
+    setQuota(null);
+    setError(null);
+    setStep(0);
+  }, []);
 
   // Mount-time fetch on purpose: the demo opens with samples ready to click.
   // react-hooks v6 discourages effect-driven loading; this is interactive
@@ -196,164 +213,234 @@ export default function DemoPage() {
     void loadSamples();
   }, [loadSamples]);
 
-  const stage = run ? 3 : draft?.status === "approved" ? 2 : draft ? 1 : 0;
   const remaining = me ? Math.max(0, me.limit - me.usage) : 0;
   const goldenCsvMatches =
     draft?.patient_ref.value === "PT-1001" && draft?.payer.value === "Sunrise Health";
 
   return (
-    <main className="flex-1">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="flex h-[calc(100dvh-5.75rem)] min-h-0 flex-col overflow-hidden">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 px-4 py-4 sm:px-6">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">Demo flow</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Demo flow</h1>
           <PlanBadge me={me} />
         </header>
 
-        <Stepper current={stage} />
+        <section className="panel flex min-h-0 flex-1 flex-col">
+          <Stepper current={step} />
 
-        <section className="panel grid gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
-          <div className="min-w-0">
-            <h2 className="font-semibold">Sample letters</h2>
-            {samples ? (
-              <div className="mt-3 max-h-64 overflow-y-auto pr-1 md:max-h-[26rem]">
-                {groupByPayer(samples.letters).map(([payer, items]) => (
-                  <div key={payer} className="mb-4 last:mb-0">
-                    <h3 className="px-2 text-xs font-semibold text-muted">{payer}</h3>
-                    <ul className="mt-1">
-                      {items.map(({ letter, label, tag }) => (
-                        <li key={letter.id}>
-                          <button
-                            type="button"
-                            data-testid="sample-letter"
-                            aria-label={letter.title}
-                            aria-pressed={letterText === letter.text}
-                            onClick={() => setLetterText(letter.text)}
-                            className="w-full rounded-md px-2 py-1.5 text-left text-sm leading-5 hover:bg-canvas aria-pressed:bg-accent-soft aria-pressed:font-semibold"
-                          >
-                            <span className="block first-letter:uppercase">{label}</span>
-                            {tag && <span className="block text-xs font-normal text-muted">Case: {tag}</span>}
-                          </button>
-                        </li>
+          <div className="mt-5 min-h-0 flex-1 overflow-y-auto pr-1">
+            {step === 0 && (
+              <div className="grid gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
+                <div className="min-w-0">
+                  <h2 className="font-semibold">1. Pick a letter</h2>
+                  {samples ? (
+                    <div className="mt-3 max-h-[18rem] overflow-y-auto pr-1">
+                      {groupByPayer(samples.letters).map(([payer, items]) => (
+                        <div key={payer} className="mb-4 last:mb-0">
+                          <h3 className="px-2 text-xs font-semibold text-muted">{payer}</h3>
+                          <ul className="mt-1">
+                            {items.map(({ letter, label, tag }) => (
+                              <li key={letter.id}>
+                                <button
+                                  type="button"
+                                  data-testid="sample-letter"
+                                  aria-label={letter.title}
+                                  aria-pressed={letterText === letter.text}
+                                  onClick={() => setLetterText(letter.text)}
+                                  className="w-full rounded-md px-2 py-1.5 text-left text-sm leading-5 hover:bg-canvas aria-pressed:bg-accent-soft aria-pressed:font-semibold"
+                                >
+                                  <span className="block first-letter:uppercase">{label}</span>
+                                  {tag && (
+                                    <span className="block text-xs font-normal text-muted">
+                                      Case: {tag}
+                                    </span>
+                                  )}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
+                  ) : samplesLoading ? (
+                    <div role="status" aria-label="Loading samples" className="mt-3 space-y-2">
+                      {[0, 1, 2, 3].map((item) => (
+                        <div
+                          key={item}
+                          className="h-9 animate-pulse rounded-md bg-line motion-reduce:animate-none"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void loadSamples()}
+                      className="btn btn-secondary mt-3"
+                    >
+                      Load samples again
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex min-h-0 min-w-0 flex-col">
+                  <label htmlFor="letter" className="font-semibold">
+                    Authorization letter
+                  </label>
+                  <textarea
+                    id="letter"
+                    data-testid="letter-input"
+                    value={letterText}
+                    onChange={(event) => setLetterText(event.target.value)}
+                    rows={10}
+                    placeholder="Pick a sample, or paste a synthetic prior-authorization letter"
+                    className="field mt-3 min-h-[10rem] flex-1 resize-none"
+                  />
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    {me && (
+                      <span className="text-sm text-muted">
+                        {remaining} extraction{remaining === 1 ? "" : "s"} left on{" "}
+                        {me.plan === "pro" ? "Pro" : "Free"}
+                      </span>
+                    )}
                   </div>
-                ))}
+                </div>
               </div>
-            ) : samplesLoading ? (
-              <div role="status" aria-label="Loading samples" className="mt-3 space-y-2">
-                {[0, 1, 2, 3].map((item) => (
-                  <div key={item} className="h-9 animate-pulse rounded-md bg-line motion-reduce:animate-none" />
-                ))}
+            )}
+
+            {step === 1 && draft && (
+              <ReviewPanel
+                ref={reviewRef}
+                hideAction
+                onBusyChange={setApproving}
+                draft={draft}
+                onApproved={(updated) => {
+                  setDraft(updated);
+                  setStep(2);
+                  void refresh();
+                }}
+              />
+            )}
+
+            {step === 2 && draft && draft.status === "approved" && (
+              <div className="flex h-full min-h-0 flex-col">
+                <h2 className="text-lg font-semibold">3. Check therapy sessions</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Each upload is checked as a complete history against approved authorizations.
+                </p>
+                {samples?.csvs[0] && goldenCsvMatches && (
+                  <button
+                    type="button"
+                    data-testid="sample-csv"
+                    onClick={() => setCsv(samples.csvs[0].content)}
+                    className="btn btn-secondary mt-4 self-start"
+                  >
+                    {samples.csvs[0].title}
+                  </button>
+                )}
+                {samples?.csvs[0] && !goldenCsvMatches && (
+                  <p className="mt-4 rounded-md border border-line bg-canvas px-3 py-2 text-sm text-muted">
+                    The sample CSV belongs to the Sunrise Health golden letter (PT-1001). Load that
+                    letter first, or paste a CSV for this patient.
+                  </p>
+                )}
+                <textarea
+                  data-testid="csv-input"
+                  aria-label="Therapy sessions CSV"
+                  value={csv}
+                  onChange={(event) => setCsv(event.target.value)}
+                  rows={8}
+                  wrap="off"
+                  placeholder="Pick the sample, or paste a sessions CSV"
+                  className="field mt-3 min-h-[10rem] flex-1 resize-none"
+                />
               </div>
-            ) : (
-              <button type="button" onClick={() => void loadSamples()} className="btn btn-secondary mt-3">
-                Load samples again
-              </button>
+            )}
+
+            {step === 3 && run && run.results.length > 0 && (
+              <div>
+                <h2 className="text-lg font-semibold">4. Results</h2>
+                <ResultsTable run={run} />
+              </div>
             )}
           </div>
 
-          <div className="flex min-w-0 flex-col">
-            <label htmlFor="letter" className="font-semibold">
-              Authorization letter
-            </label>
-            <textarea
-              id="letter"
-              data-testid="letter-input"
-              value={letterText}
-              onChange={(event) => setLetterText(event.target.value)}
-              rows={16}
-              placeholder="Pick a sample, or paste a synthetic prior-authorization letter"
-              className="field mt-3 flex-1"
-            />
-            <div className="mt-4 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                data-testid="extract-button"
-                onClick={extract}
-                disabled={busy || letterText.trim().length === 0}
-                className="btn btn-primary"
-              >
-                {busy ? "Extracting…" : "Extract"}
-              </button>
-              {me && (
-                <span className="text-sm text-muted">
-                  {remaining} extraction{remaining === 1 ? "" : "s"} left on{" "}
-                  {me.plan === "pro" ? "Pro" : "Free"}
-                </span>
+          <footer className="mt-3 flex items-center gap-3 border-t border-line pt-3">
+            <button
+              type="button"
+              onClick={() => setStep((current) => Math.max(0, current - 1))}
+              disabled={step === 0}
+              className="btn btn-secondary"
+            >
+              Back
+            </button>
+            <span className="text-xs text-muted">Step {step + 1} of 4</span>
+            <div className="ml-auto flex items-center gap-2">
+              {step === 0 && (
+                <button
+                  type="button"
+                  data-testid="extract-button"
+                  onClick={extract}
+                  disabled={busy || letterText.trim().length === 0}
+                  className="btn btn-primary min-w-[11rem]"
+                >
+                  {busy ? "Extracting…" : "Extract"}
+                </button>
+              )}
+              {step === 1 &&
+                (draft?.status === "approved" ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="btn btn-secondary min-w-[11rem]"
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="approve-button"
+                    onClick={() => void reviewRef.current?.approve()}
+                    disabled={approving || draft?.status !== "draft"}
+                    className="btn btn-primary min-w-[11rem]"
+                  >
+                    {approving ? "Approving…" : "Approve as correct"}
+                  </button>
+                ))}
+              {step === 2 &&
+                (run ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="btn btn-secondary min-w-[11rem]"
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="check-button"
+                    onClick={runChecks}
+                    disabled={busy || csv.trim().length === 0}
+                    className="btn btn-primary min-w-[11rem]"
+                  >
+                    {busy ? "Checking…" : "Check sessions"}
+                  </button>
+                ))}
+              {step === 3 && (
+                <button type="button" onClick={startOver} className="btn btn-secondary min-w-[11rem]">
+                  Start over
+                </button>
               )}
             </div>
-          </div>
+          </footer>
         </section>
 
         {quota && <Paywall detail={quota.detail} />}
 
-        {draft && (
-          <section>
-            <ReviewPanel
-              draft={draft}
-              onApproved={(updated) => {
-                setDraft(updated);
-                void refresh();
-              }}
-            />
-          </section>
-        )}
-
-        {draft && draft.status === "approved" && (
-          <section className="panel">
-            <h2 className="text-lg font-semibold">Therapy sessions</h2>
-            <p className="mt-1 text-sm text-muted">
-              Each upload is checked as a complete history against approved authorizations.
-            </p>
-            {samples?.csvs[0] && goldenCsvMatches && (
-              <button
-                type="button"
-                data-testid="sample-csv"
-                onClick={() => setCsv(samples.csvs[0].content)}
-                className="btn btn-secondary mt-4"
-              >
-                {samples.csvs[0].title}
-              </button>
-            )}
-            {samples?.csvs[0] && !goldenCsvMatches && (
-              <p className="mt-4 rounded-md border border-line bg-canvas px-3 py-2 text-sm text-muted">
-                The sample CSV belongs to the Sunrise Health golden letter (PT-1001). Load that
-                letter first, or paste a CSV for this patient.
-              </p>
-            )}
-            <textarea
-              data-testid="csv-input"
-              aria-label="Therapy sessions CSV"
-              value={csv}
-              onChange={(event) => setCsv(event.target.value)}
-              rows={9}
-              wrap="off"
-              placeholder="Pick the sample, or paste a sessions CSV"
-              className="field mt-3"
-            />
-            <button
-              type="button"
-              data-testid="check-button"
-              onClick={runChecks}
-              disabled={busy || csv.trim().length === 0}
-              className="btn btn-primary mt-3"
-            >
-              {busy ? "Checking…" : "Check sessions"}
-            </button>
-          </section>
-        )}
-
-        {run && run.results.length > 0 && (
-          <section className="panel">
-            <h2 className="text-lg font-semibold">Results</h2>
-            <ResultsTable run={run} />
-          </section>
-        )}
-
         {error && (
           <p
             role="alert"
-            className="sticky bottom-4 rounded-md border border-block bg-block-soft px-4 py-3 text-sm font-medium text-block"
+            className="shrink-0 rounded-md border border-block bg-block-soft px-4 py-3 text-sm font-medium text-block"
           >
             {error}
           </p>
