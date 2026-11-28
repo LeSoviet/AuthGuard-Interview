@@ -1,8 +1,7 @@
 """POST /api/checks: an uploaded CSV is one self-contained session history.
 
-Phase 0 stub: rows are validated and persisted, but results come from the
-golden fixtures so the web lane works with realistic data. Lane A replaces the
-stub with the pure rules engine in phase 1.
+Approved authorizations and payer configs feed the pure rules engine
+(app.rules.engine). Results are persisted so the run is auditable later.
 """
 
 from __future__ import annotations
@@ -13,13 +12,22 @@ from dataclasses import dataclass
 from datetime import date
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.db.models.check_run import CheckRun as CheckRunModel
 from app.db.models.check_run import TherapySession
+from app.db.models.payer_config import PayerConfig
+from app.db.models.prior_auth import PriorAuth, PriorAuthStatus
 from app.db.session import SessionDep
 from app.dependencies import WorkspaceDep
-from app.rules.types import CheckOutcome, RuleId
-from app.samples.golden import golden_expected
+from app.rules.engine import (
+    AuthorizationSnapshot,
+    LineSnapshot,
+    PayerConfigSnapshot,
+    SessionRecord,
+    evaluate_sessions,
+)
 from app.schemas.check import (
     CheckRequest,
     CheckRowResult,
@@ -124,20 +132,52 @@ def _parse_csv(text: str) -> tuple[list[CsvRow], list[CsvRowError]]:
     if reader.fieldnames is None or tuple(reader.fieldnames) != _COLUMNS:
         header = ",".join(_COLUMNS)
         return [], [CsvRowError(row=1, message=f"expected header: {header}")]
-    rows: list[CsvRow] = []
-    errors: list[CsvRowError] = []
     parsed = [_parse_row(row_index, raw) for row_index, raw in enumerate(reader, start=2)]
     rows = [row for row, _ in parsed if row is not None]
     errors = [error for _, error in parsed if error is not None]
     return rows, errors
 
 
-def _fixture_reasons(raw: list[dict[str, object]]) -> list[RuleReason]:
-    """Rebuild reason DTOs from stored/stub data."""
-    return [
-        RuleReason(rule=RuleId(str(reason["rule"])), message=str(reason["message"]))
-        for reason in raw
-    ]
+def _authorization_snapshot(auth: PriorAuth) -> AuthorizationSnapshot:
+    return AuthorizationSnapshot(
+        id=str(auth.id),
+        patient_ref=auth.patient_ref or "",
+        payer=auth.payer or "",
+        start_date=auth.start_date or date.min,
+        end_date=auth.end_date or date.max,
+        approved_at=(auth.approved_at or auth.created_at).isoformat(),
+        lines=[
+            LineSnapshot(
+                cpt_code=line.cpt_code or "",
+                units_approved=line.units_approved or 0,
+                period=line.period.value if line.period else "",
+            )
+            for line in auth.lines
+        ],
+    )
+
+
+def _payer_config_snapshot(config: PayerConfig) -> PayerConfigSnapshot:
+    return PayerConfigSnapshot(
+        payer=config.payer,
+        cpt_code=config.cpt_code,
+        daily_max_units=config.daily_max_units,
+        rounding_min_remainder=config.rounding_min_remainder,
+    )
+
+
+def _session_record(row: CsvRow) -> SessionRecord:
+    return SessionRecord(
+        row_number=row.row_number,
+        patient_ref=row.patient_ref,
+        payer=row.payer,
+        cpt_code=row.cpt_code,
+        date=row.session_date,
+        minutes=row.minutes,
+        provider_role=row.provider_role,
+        supervisor_ref=row.supervisor_ref,
+        note_signed=row.note_signed,
+    )
 
 
 @router.post("/checks", status_code=201)
@@ -155,15 +195,31 @@ async def create_check(
                 "errors": [error.model_dump() for error in errors],
             },
         )
-    # TODO(lane A, phase 1): replace this stub with the pure rules engine
-    # (app.rules.engine.evaluate_sessions) over this self-contained history.
-    # Phase 0: golden expected results so the web lane has realistic data.
-    expected_rows = golden_expected()["rows"]
+    approved = (
+        await session.scalars(
+            select(PriorAuth)
+            .options(selectinload(PriorAuth.lines))
+            .where(
+                PriorAuth.workspace_id == workspace.id,
+                PriorAuth.status == PriorAuthStatus.approved,
+            )
+        )
+    ).all()
+    authorizations = [_authorization_snapshot(auth) for auth in approved]
+    payer_configs = [
+        _payer_config_snapshot(config)
+        for config in (await session.scalars(select(PayerConfig))).all()
+    ]
+    checks = evaluate_sessions(
+        [_session_record(row) for row in rows], authorizations, payer_configs
+    )
+
     run = CheckRunModel(workspace_id=workspace.id)
     session.add(run)
     await session.flush()
+
     results: list[CheckRowResult] = []
-    for row, expected in zip(rows, expected_rows, strict=False):
+    for row, check in zip(rows, checks, strict=True):
         result = CheckRowResult(
             row_number=row.row_number,
             patient_ref=row.patient_ref,
@@ -171,10 +227,13 @@ async def create_check(
             cpt_code=row.cpt_code,
             date=row.session_date,
             minutes=row.minutes,
-            units=int(expected["units"]),
-            result=CheckOutcome(str(expected["result"])),
-            rules=[RuleId(rule_id) for rule_id in expected["rules"]],
-            reasons=_fixture_reasons(expected["reasons"]),
+            units=check.units,
+            result=check.outcome,
+            rules=[result_2.rule_id for result_2 in check.results],
+            reasons=[
+                RuleReason(rule=result_2.rule_id, message=result_2.message)
+                for result_2 in check.results
+            ],
         )
         results.append(result)
         session.add(
@@ -189,8 +248,8 @@ async def create_check(
                 provider_role=row.provider_role,
                 supervisor_ref=row.supervisor_ref,
                 note_signed=row.note_signed,
-                units=result.units,
-                result=result.result.value,
+                units=check.units,
+                result=check.outcome.value,
                 reasons=[reason.model_dump() for reason in result.reasons],
             )
         )

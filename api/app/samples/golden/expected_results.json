@@ -6,7 +6,7 @@
     { "row_number": 3, "result": "BLOCK", "units": 4,  "rules": ["R2"],  "reasons": [] },
     { "row_number": 4, "result": "PASS",  "units": 32, "rules": [],      "reasons": [] },
     { "row_number": 5, "result": "BLOCK", "units": 9,  "rules": ["R3"],  "reasons": [] },
-    { "row_number": 6, "result": "PASS",  "units": 40, "rules": [],      "reasons": [] },
+    { "row_number": 6, "result": "PASS",  "units": 8,  "rules": [],      "reasons": [] },
     { "row_number": 7, "result": "WARN",  "units": 4,  "rules": ["R6"],  "reasons": [] },
     { "row_number": 8, "result": "BLOCK", "units": 4,  "rules": ["R1"],  "reasons": [] }
   ]
