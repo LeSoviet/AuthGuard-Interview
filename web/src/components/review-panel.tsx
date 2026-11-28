@@ -84,7 +84,11 @@ function FieldRow({
             </Button>
           </span>
         )}
-        {evidence.quote && <span className={styles.quote}>“{evidence.quote}”</span>}
+        {evidence.quote && (
+          <span className={styles.quote} title={evidence.quote}>
+            “{evidence.quote}”
+          </span>
+        )}
       </dd>
     </div>
   );

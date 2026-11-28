@@ -38,6 +38,42 @@ const OUTCOME_TONES = {
   BLOCK: "danger",
 } as const;
 
+const GOLDEN_TITLE = "Sunrise Health - prior authorization letter";
+
+type SampleLetter = SamplesResponse["letters"][number];
+
+/** The only letter that pairs with the bundled session CSV. */
+const CASE_ORDER = [
+  "prior authorization letter",
+  "per_week",
+  "per_auth",
+  "two_codes",
+  "amendment",
+  "noisy_layout",
+  "ambiguous_date",
+  "missing_field",
+  "prompt_injection",
+];
+
+/** Golden first, then the cases that approve cleanly, then the edge cases. */
+function orderLetters(letters: SampleLetter[]): SampleLetter[] {
+  const rank = (letter: SampleLetter) => {
+    if (letter.title === GOLDEN_TITLE) return -1;
+    const tag = letter.title.match(/\(([^)]+)\)$/)?.[1];
+    const index = tag ? CASE_ORDER.indexOf(tag) : -1;
+    return index === -1 ? CASE_ORDER.length : index;
+  };
+  return [...letters].sort((a, b) => {
+    const byRank = rank(a) - rank(b);
+    return byRank !== 0 ? byRank : a.title.localeCompare(b.title);
+  });
+}
+
+function letterLabel(letter: SampleLetter): string {
+  const label = letter.title.replace(" - ", " · ");
+  return letter.title === GOLDEN_TITLE ? `${label} · golden scenario` : label;
+}
+
 function ResultsTable({ run }: { run: CheckRun }) {
   const count = (outcome: string) =>
     run.results.filter((row: CheckRowResult) => row.result === outcome).length;
@@ -48,9 +84,15 @@ function ResultsTable({ run }: { run: CheckRun }) {
         <Badge tone="danger" dot>
           {count("BLOCK")} blocked
         </Badge>
+        <span className={styles.summaryDot} aria-hidden="true">
+          ·
+        </span>
         <Badge tone="warning" dot>
           {count("WARN")} to review
         </Badge>
+        <span className={styles.summaryDot} aria-hidden="true">
+          ·
+        </span>
         <Badge tone="success" dot>
           {count("PASS")} passed
         </Badge>
@@ -133,7 +175,15 @@ export default function DemoPage() {
   const loadSamples = useCallback(async () => {
     setSamplesLoading(true);
     try {
-      setSamples(await api.samples());
+      const data = await api.samples();
+      setSamples(data);
+      // Start on the golden case: it is the only letter that pairs with the
+      // bundled CSV, so the first run already shows a mix of results.
+      const golden = data.letters.find((letter) => letter.title === GOLDEN_TITLE);
+      if (golden) {
+        setLetterId((current) => current || golden.id);
+        setLetterText((current) => current || golden.text);
+      }
       setError(null);
     } catch {
       setError("Could not load samples.");
@@ -216,11 +266,10 @@ export default function DemoPage() {
   const goldenCsvMatches =
     draft?.patient_ref.value === "PT-1001" && draft?.payer.value === "Sunrise Health";
   const missingApproval = draft ? missingRequiredFields(draft) : [];
-  const options =
-    samples?.letters.map((letter) => ({
-      value: letter.id,
-      label: letter.title.replace(" - ", " · "),
-    })) ?? [];
+  const options = (samples ? orderLetters(samples.letters) : []).map((letter) => ({
+    value: letter.id,
+    label: letterLabel(letter),
+  }));
 
   return (
     <main className={styles.main}>
@@ -277,7 +326,7 @@ export default function DemoPage() {
                           setLetterText(letter?.text ?? "");
                         }}
                         placeholder="Choose a synthetic letter"
-                        description={`${samples.letters.length} synthetic cases from the demo set.`}
+                        description={`${samples.letters.length} synthetic cases, golden scenario first.`}
                         options={options}
                       />
                     ) : samplesLoading ? (
@@ -289,8 +338,9 @@ export default function DemoPage() {
                     )}
                   </div>
                   <p className={styles.pickerHint}>
-                    Start with “Sunrise Health · prior authorization letter”. It is the case
-                    the session sample matches.
+                    The list is ordered from the golden scenario to the edge cases. Only
+                    the golden letter has a matching session file; paste a CSV for the
+                    patient you approved when you pick another one.
                   </p>
                 </div>
 
@@ -391,6 +441,15 @@ export default function DemoPage() {
               <div className={styles.stepBlock}>
                 <h2 className={styles.stepHeading}>Results</h2>
                 <ResultsTable run={run} />
+                {run.results.every(
+                  (row) => row.result === "BLOCK" && row.rules.includes("R1"),
+                ) && (
+                  <Alert tone="info" title="Every row was blocked by R1">
+                    No approved authorization in this workspace covers that patient and
+                    payer. Approve the Sunrise Health golden letter to see a mix of PASS,
+                    WARN and BLOCK, or paste a CSV that matches the letter you approved.
+                  </Alert>
+                )}
               </div>
             )}
 

@@ -86,7 +86,9 @@
   color: var(--text-muted);
   font-size: var(--text-xs);
   font-style: italic;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .flagRow {

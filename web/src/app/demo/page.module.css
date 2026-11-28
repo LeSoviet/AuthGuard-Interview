@@ -190,6 +190,11 @@
   font-size: var(--text-sm);
 }
 
+.summaryDot {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .tableFrame {
   margin-top: var(--space-3);
   border: 1px solid var(--border);
