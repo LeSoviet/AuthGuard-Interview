@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+
+import { Badge } from "@/components/arc/badge/badge";
 import type { MeResponse } from "@/lib/api";
 
 /**
@@ -36,21 +38,22 @@ export function useWorkspace() {
 export function PlanBadge({ me }: { me: MeResponse | null }) {
   if (!me) {
     return (
-      <span data-testid="plan-badge" className="text-sm text-zinc-500">
-        …
+      <span data-testid="plan-badge">
+        <Badge tone="neutral" size="sm">
+          Loading plan
+        </Badge>
       </span>
     );
   }
+
+  const remaining = Math.max(0, me.limit - me.usage);
+
   return (
-    <span
-      data-testid="plan-badge"
-      className={
-        me.plan === "pro"
-          ? "rounded-full bg-amber-200 px-3 py-1 text-xs font-semibold text-amber-950"
-          : "rounded-full bg-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-700"
-      }
-    >
-      {me.plan.toUpperCase()} · {me.usage}/{me.limit} extractions
+    <span data-testid="plan-badge">
+      <Badge tone={me.plan === "pro" ? "info" : "neutral"} size="sm" dot>
+        {me.plan === "pro" ? "Pro" : "Free"} · {me.usage}/{me.limit} used · {remaining}{" "}
+        left
+      </Badge>
     </span>
   );
 }

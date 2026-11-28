@@ -1,0 +1,114 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-6) var(--space-2);
+}
+
+.head h1 {
+  margin: 0;
+  font-size: var(--text-4xl);
+}
+
+.sub {
+  margin: var(--space-2) 0 0;
+  max-width: 40rem;
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+}
+
+.plans {
+  display: grid;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+@media (min-width: 800px) {
+  .plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  padding: var(--space-6);
+}
+
+.planPro {
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.planTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.planTop h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.price {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+}
+
+.price span {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+}
+
+.features {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.features li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.features svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.note {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.note p {
+  margin: 0;
+}

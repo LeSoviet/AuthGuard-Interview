@@ -1,12 +1,41 @@
 "use client";
 
 import { forwardRef, useCallback, useImperativeHandle, useState } from "react";
+
+import { Alert } from "@/components/arc/alert/alert";
+import { Badge } from "@/components/arc/badge/badge";
+import { Button } from "@/components/arc/button/button";
 import type { ApiError, DraftAuthorization, Evidence } from "@/lib/api";
 import { api } from "@/lib/api";
+import styles from "./review-panel.module.css";
 
 export type ReviewPanelHandle = {
   approve: () => Promise<void>;
 };
+
+/** Mirrors the API guard so the panel can explain before the request fails. */
+export function missingRequiredFields(draft: DraftAuthorization): string[] {
+  const fields: [string, Evidence<unknown>][] = [
+    ["patient_ref", draft.patient_ref],
+    ["payer", draft.payer],
+    ["auth_number", draft.auth_number],
+    ["start_date", draft.start_date],
+    ["end_date", draft.end_date],
+  ];
+  const missing = fields
+    .filter(([, evidence]) => evidence.value === null)
+    .map(([name]) => name);
+  if (draft.lines.length === 0) {
+    missing.push("lines");
+    return missing;
+  }
+  draft.lines.forEach((line, index) => {
+    if (line.cpt_code.value === null) missing.push(`lines[${index}].cpt_code`);
+    if (line.units_approved.value === null) missing.push(`lines[${index}].units_approved`);
+    if (line.period.value === null) missing.push(`lines[${index}].period`);
+  });
+  return missing;
+}
 
 /** A flagged quote needs explicit human confirmation before approval. */
 function FieldRow({
@@ -24,39 +53,40 @@ function FieldRow({
 }) {
   if (evidence.value === null && evidence.quote === null) {
     return (
-      <p className="text-sm text-zinc-500">
-        <strong className="font-medium text-zinc-700 dark:text-zinc-300">{label}:</strong>{" "}
-        not found in the letter (never guessed).
-      </p>
+      <div className={styles.field}>
+        <dt>{label}</dt>
+        <dd className={styles.missing}>Not found in the letter (never guessed).</dd>
+      </div>
     );
   }
+
   const flagged = evidence.value !== null && evidence.flagged && !confirmed;
+
   return (
-    <li className="text-sm">
-      <strong className="font-medium text-zinc-700 dark:text-zinc-300">{label}:</strong>{" "}
-      <span className="font-mono">{String(evidence.value)}</span>
-      {flagged && (
-        <>
-          <span
-            data-testid="field-flag"
-            title={evidence.quote ?? "quote not verified"}
-            className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700"
-          >
-            flag: quote not verified
+    <div className={styles.field}>
+      <dt>{label}</dt>
+      <dd>
+        <span className={styles.value}>{String(evidence.value)}</span>
+        {flagged && (
+          <span className={styles.flagRow}>
+            <span data-testid="field-flag">
+              <Badge tone="warning" size="sm" dot>
+                Quote not verified
+              </Badge>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onConfirm([path])}
+            >
+              I confirmed it
+            </Button>
           </span>
-          <button
-            type="button"
-            onClick={() => onConfirm([path])}
-            className="ml-2 text-xs underline"
-          >
-            I confirmed it
-          </button>
-        </>
-      )}
-      {evidence.quote && (
-        <span className="block text-xs italic text-zinc-500">“{evidence.quote}”</span>
-      )}
-    </li>
+        )}
+        {evidence.quote && <span className={styles.quote}>“{evidence.quote}”</span>}
+      </dd>
+    </div>
   );
 }
 
@@ -109,45 +139,63 @@ export const ReviewPanel = forwardRef<
 
   useImperativeHandle(ref, () => ({ approve }));
 
+  const missing = missingRequiredFields(draft);
+
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-      <h2 className="text-lg font-semibold">
-        Review the draft{" "}
-        <span className="text-sm font-normal text-zinc-500">{draft.status}</span>
-      </h2>
-      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+    <section className={styles.panel} aria-labelledby="review-heading">
+      <header className={styles.header}>
+        <h2 id="review-heading">Review the draft</h2>
+        <Badge tone={draft.status === "approved" ? "success" : "neutral"}>
+          {draft.status === "approved" ? "Approved" : "Draft"}
+        </Badge>
+        <p className={styles.hint}>
+          Approving writes an audit event and locks the fields for session checks.
+        </p>
+      </header>
+
+      {missing.length > 0 && draft.status !== "approved" && (
+        <Alert tone="warning" title="This letter cannot be approved yet">
+          The letter never stated {missing.join(", ")}. Approval needs every required
+          field, and nothing is guessed. Pick another sample letter to continue.
+        </Alert>
+      )}
+
+      <dl className={styles.fields}>
         <FieldRow label="Patient ref" evidence={draft.patient_ref} path="patient_ref" confirmed={confirmed.includes("patient_ref")} onConfirm={confirm} />
         <FieldRow label="Payer" evidence={draft.payer} path="payer" confirmed={confirmed.includes("payer")} onConfirm={confirm} />
         <FieldRow label="Auth number" evidence={draft.auth_number} path="auth_number" confirmed={confirmed.includes("auth_number")} onConfirm={confirm} />
         <FieldRow label="Start date" evidence={draft.start_date} path="start_date" confirmed={confirmed.includes("start_date")} onConfirm={confirm} />
         <FieldRow label="End date" evidence={draft.end_date} path="end_date" confirmed={confirmed.includes("end_date")} onConfirm={confirm} />
-      </ul>
+      </dl>
+
       {draft.lines.map((line, index) => (
-        <ul key={index} className="mt-3 grid gap-x-6 gap-y-2 border-t border-dashed border-zinc-200 pt-3 dark:border-zinc-800 sm:grid-cols-3">
+        <dl key={index} className={styles.lines}>
           <FieldRow label={`Line ${index + 1} · CPT`} evidence={line.cpt_code} path={`lines[${index}].cpt_code`} confirmed={confirmed.includes(`lines[${index}].cpt_code`)} onConfirm={confirm} />
           <FieldRow label={`Line ${index + 1} · Units`} evidence={line.units_approved} path={`lines[${index}].units_approved`} confirmed={confirmed.includes(`lines[${index}].units_approved`)} onConfirm={confirm} />
           <FieldRow label={`Line ${index + 1} · Period`} evidence={line.period} path={`lines[${index}].period`} confirmed={confirmed.includes(`lines[${index}].period`)} onConfirm={confirm} />
-        </ul>
+        </dl>
       ))}
+
       {!hideAction && (
-        <button
+        <Button
           type="button"
           data-testid="approve-button"
           onClick={approve}
+          loading={busy}
           disabled={busy || draft.status !== "draft"}
-          className="mt-4 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 hover:bg-green-800"
         >
-          {busy ? "Approving…" : draft.status === "approved" ? "Approved ✓" : "Approve as correct"}
-        </button>
+          {draft.status === "approved" ? "Approved" : "Approve as correct"}
+        </Button>
       )}
-      <p className="mt-2 text-xs text-zinc-500">
-        Approving writes an audit event and locks the fields for session checks.
-      </p>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
-    </div>
+
+      <Alert
+        tone="danger"
+        title="Could not continue"
+        open={error !== null}
+        onDismiss={() => setError(null)}
+      >
+        {error}
+      </Alert>
+    </section>
   );
 });

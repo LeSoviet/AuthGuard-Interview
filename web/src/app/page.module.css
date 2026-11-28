@@ -1,0 +1,241 @@
+.hero {
+  display: grid;
+  gap: var(--space-8);
+  align-items: center;
+  padding-block: var(--space-8) var(--space-12);
+}
+
+@media (min-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+    gap: var(--space-16);
+    padding-block: var(--space-12) var(--space-20);
+  }
+}
+
+.heroCopy {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+
+.heroCopy h1 {
+  margin: 0;
+  font-size: clamp(var(--text-3xl), 5vw, var(--text-5xl));
+}
+
+.lede {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  line-height: var(--leading-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.primaryLink,
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height-md);
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-5);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.primaryLink {
+  border: 1px solid var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.primaryLink:hover {
+  opacity: 0.91;
+  box-shadow: var(--shadow-resting);
+}
+
+.secondaryLink {
+  border: 1px solid var(--border-strong);
+  color: var(--foreground);
+}
+
+.secondaryLink:hover {
+  background: var(--surface-muted);
+}
+
+.meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.meterCard {
+  display: grid;
+  gap: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  padding: var(--space-5);
+}
+
+.meterHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.meterHead h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.meterCaption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-6);
+  border-top: 1px solid var(--border);
+  padding-block: var(--space-8);
+}
+
+.section h2 {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.steps {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+
+@media (min-width: 800px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.step {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.step:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 800px) {
+  .step {
+    border-bottom: 0;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .step:last-child {
+    border-right: 0;
+  }
+}
+
+.stepNumber {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.step h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.step p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.plans {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 760px) {
+  .plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.plan {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  padding: var(--space-5);
+}
+
+.planPro {
+  background: var(--surface-muted);
+}
+
+.planTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.plan h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.price {
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  letter-spacing: var(--tracking-display);
+}
+
+.price span {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+}
+
+.plan p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.footNote {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

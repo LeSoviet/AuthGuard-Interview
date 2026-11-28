@@ -1,11 +1,24 @@
-/** Permanent demo banner: synthetic data only (PLAN.md, UI). */
+"use client";
+
+import { AnnouncementBar } from "@/components/arc/announcement-bar/announcement-bar";
+
+const MESSAGES = [
+  {
+    id: "synthetic-data",
+    message: "Demo only. Synthetic data. Letter text is sent to a third-party model.",
+  },
+];
+
+/** Permanent demo notice: synthetic data only (PLAN.md, UI). */
 export function DemoBanner() {
   return (
-    <div
-      role="note"
-      className="border-b border-amber-200 bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-950"
-    >
-      Demo. Synthetic data only. Text is sent to a third-party model.
-    </div>
+    <AnnouncementBar
+      id="demo-notice"
+      label="Demo notice"
+      messages={MESSAGES}
+      autoPlay={false}
+      controls={false}
+      dismissible={false}
+    />
   );
 }

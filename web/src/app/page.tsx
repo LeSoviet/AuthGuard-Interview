@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { ShieldCheck } from "lucide-react";
 
-const WEEKLY_LIMIT = 40;
-const USED = 32;
-const REQUESTED = 9;
+import { Badge } from "@/components/arc/badge/badge";
+import { SiteFooter } from "@/components/arc/blocks/site-footer/site-footer";
+import { UsageMeter } from "@/components/arc/usage-meter/usage-meter";
+import styles from "./page.module.css";
 
 const STEPS = [
   {
@@ -19,106 +21,118 @@ const STEPS = [
   },
 ];
 
-function UnitMeter() {
-  return (
-    <figure className="panel">
-      <figcaption>
-        <p className="text-sm text-muted">
-          Example: CPT 97153, week of Nov 9, 2026
-        </p>
-        <p className="mt-1 text-lg font-semibold">
-          This session needs {REQUESTED} units. Only {WEEKLY_LIMIT - USED} are left.
-        </p>
-      </figcaption>
-      <div
-        role="img"
-        aria-label={`${USED} of ${WEEKLY_LIMIT} weekly units used. ${REQUESTED} more requested, which exceeds the limit.`}
-        className="mt-5 grid grid-cols-[repeat(20,minmax(0,1fr))] gap-1"
-      >
-        {Array.from({ length: USED + REQUESTED }, (_, index) => {
-          const tone =
-            index < USED
-              ? "bg-accent"
-              : index < WEEKLY_LIMIT
-                ? "border-2 border-block"
-                : "bg-block";
-          return <span key={index} className={`aspect-square rounded-xs ${tone}`} />;
-        })}
-      </div>
-      <p className="mt-3 text-xs text-muted">
-        Solid: used. Outlined: requested. Red: over the limit.
-      </p>
-      <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4 text-sm">
-        <div>
-          <dt className="text-muted">Already used</dt>
-          <dd className="text-xl font-semibold tabular-nums">{USED}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Weekly limit</dt>
-          <dd className="text-xl font-semibold tabular-nums">{WEEKLY_LIMIT}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Over by</dt>
-          <dd className="text-xl font-semibold tabular-nums text-block">
-            {USED + REQUESTED - WEEKLY_LIMIT}
-          </dd>
-        </div>
-      </dl>
-      <p className="mt-4 rounded-md bg-block-soft px-3 py-2 text-sm font-semibold text-block">
-        Blocked by rule R3
-      </p>
-    </figure>
-  );
-}
-
 export default function Home() {
   return (
-    <main className="flex-1">
-      <div className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6 sm:py-20">
-        <section className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div>
-            <h1 className="text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl">
-              Catch uncovered sessions before you bill them
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-8 text-muted">
-              AuthGuard turns a prior-authorization letter into limits you
-              approve, then checks every therapy session against them.
+    <main>
+      <div className="page">
+        <section className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <h1>Catch uncovered sessions before you bill them</h1>
+            <p className={styles.lede}>
+              AuthGuard turns a prior-authorization letter into limits you approve,
+              then checks every therapy session against them.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/demo" className="btn btn-primary">
+            <div className={styles.actions}>
+              <Link href="/demo" className={styles.primaryLink}>
                 Try the demo flow
               </Link>
-              <Link href="/pricing" className="btn btn-secondary">
-                Pricing
+              <Link href="/pricing" className={styles.secondaryLink}>
+                See pricing
               </Link>
             </div>
+            <p className={styles.meta}>
+              Synthetic data. Deterministic rules. Stripe test mode.
+            </p>
           </div>
-          <UnitMeter />
+
+          <div className={styles.meterCard}>
+            <div className={styles.meterHead}>
+              <h2>Week of Nov 9, 2026</h2>
+              <Badge tone="danger" dot>
+                Blocked by R3
+              </Badge>
+            </div>
+            <p className={styles.meterCaption}>
+              CPT 97153: this session asks for 9 units, only 8 are left.
+            </p>
+            <UsageMeter
+              label="Weekly units"
+              unit="units"
+              limit={40}
+              decimals={0}
+              freeLabel="Left"
+              overLabel="Over limit"
+              segments={[
+                { id: "used", label: "Already used", value: 32 },
+                { id: "requested", label: "This session", value: 9 },
+              ]}
+            />
+          </div>
         </section>
 
-        <section className="mt-16 border-t border-line pt-10 sm:mt-24">
-          <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
-          <ol className="mt-6 grid gap-8 sm:grid-cols-3">
+        <section className={styles.section} aria-labelledby="how-it-works">
+          <h2 id="how-it-works">How it works</h2>
+          <ol className={styles.steps}>
             {STEPS.map((step, index) => (
-              <li key={step.title}>
-                <span className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
-                  {index + 1}
-                </span>
-                <h3 className="mt-3 font-semibold">{step.title}</h3>
-                <p className="mt-1.5 text-sm leading-6 text-muted">{step.body}</p>
+              <li key={step.title} className={styles.step}>
+                <span className={styles.stepNumber}>Step {index + 1}</span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
               </li>
             ))}
           </ol>
-          <p className="mt-10 text-sm text-muted">
-            20 free extractions per workspace. AuthGuard Pro includes 100 per
-            billing period, with Stripe in test mode.
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            Demo only. Payers, patients and rates are fictional, and limits are
-            demo assumptions, not payer policy.
-          </p>
+        </section>
+
+        <section className={styles.section} aria-labelledby="plans">
+          <h2 id="plans">Plans</h2>
+          <div className={styles.plans}>
+            <article className={styles.plan}>
+              <div className={styles.planTop}>
+                <h3>Free</h3>
+              </div>
+              <p className={styles.price}>$0</p>
+              <p>20 extractions for the life of the workspace.</p>
+              <p>Unlimited session checks with every rule (R0 to R8).</p>
+            </article>
+            <article className={`${styles.plan} ${styles.planPro}`}>
+              <div className={styles.planTop}>
+                <h3>AuthGuard Pro</h3>
+                <Badge tone="info">Recommended</Badge>
+              </div>
+              <p className={styles.price}>
+                $9<span>/month</span>
+              </p>
+              <p>100 extractions per billing period.</p>
+              <p>Manage or cancel any time from the Stripe portal.</p>
+            </article>
+          </div>
+          <div className={styles.footNote}>
+            <p>
+              Demo only. Payers, patients and rates are fictional, and the limits are
+              demo assumptions, not payer policy.
+            </p>
+            <p>Payments run in Stripe test mode; no real card is ever charged.</p>
+          </div>
         </section>
       </div>
+
+      <SiteFooter
+        variant="minimal"
+        brand={{
+          name: "AuthGuard",
+          href: "/",
+          mark: <ShieldCheck size={20} strokeWidth={1.75} aria-hidden="true" />,
+        }}
+        tagline="Session checks against prior authorizations, before billing."
+        links={[
+          { label: "Demo", href: "/demo" },
+          { label: "Pricing", href: "/pricing" },
+        ]}
+        newsletter={null}
+        status={null}
+        socials={[]}
+        year={2026}
+      />
     </main>
   );
 }
