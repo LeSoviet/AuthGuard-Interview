@@ -50,6 +50,10 @@ class StripeGateway(Protocol):
     ) -> str:  # returns the hosted checkout URL
         ...
 
+    def find_open_checkout_url(self, *, customer_id: str) -> str | None:
+        """Return an existing open Checkout URL, so retries reuse it."""
+        ...
+
     def create_portal_session(self, *, customer_id: str, return_url: str) -> str: ...
 
     def list_subscriptions(self, *, customer_id: str) -> Sequence[SubscriptionSummary]: ...
@@ -120,6 +124,17 @@ class RealStripeGateway:
             params=cast("Any", {"customer": customer_id, "return_url": return_url})
         )
         return str(session_.url)
+
+    def find_open_checkout_url(self, *, customer_id: str) -> str | None:
+        sessions = self._client.checkout.sessions.list(
+            params=cast(
+                "Any",
+                {"customer": customer_id, "status": "open", "limit": 1},
+            )
+        ).data
+        if not sessions:
+            return None
+        return str(sessions[0].url)
 
     def list_subscriptions(self, *, customer_id: str) -> Sequence[SubscriptionSummary]:
         subscriptions = self._client.subscriptions.list(

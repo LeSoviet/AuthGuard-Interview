@@ -17,12 +17,15 @@ export default function PricingPage() {
       window.location.assign(url);
     } catch (requestError) {
       const status = (requestError as { status?: number }).status;
+      const detail = (requestError as { detail?: unknown }).detail;
       setError(
-        status === 409
-          ? "There is no Stripe customer yet: open the demo flow and try an extraction first."
-          : status === 501
-            ? "Stripe is not configured in this environment."
-            : "Could not open Stripe. Try again.",
+        status === 409 && detail === "subscription_pending"
+          ? "A subscription is already pending. Open the billing portal or refresh in a moment."
+          : status === 409
+            ? "There is no Stripe customer yet: open the demo flow and try an extraction first."
+            : status === 501
+              ? "Stripe is not configured in this environment."
+              : "Could not open Stripe. Try again.",
       );
       setBusy(null);
     }

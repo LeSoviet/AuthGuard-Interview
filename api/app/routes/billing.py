@@ -52,6 +52,18 @@ async def create_checkout_session(
     if customer_id is None:
         customer_id = gateway.create_customer(workspace_id=str(locked.id))
         locked.stripe_customer_id = customer_id
+
+    # Stripe is the source of truth here: the webhook may not have confirmed the
+    # subscription yet, but a second checkout must never create a second one.
+    live_state = _live_subscription_state(gateway, customer_id)
+    if live_state == "active":
+        return CheckoutResponse(url=_portal_url(gateway, customer_id, settings.app_url))
+    open_url = gateway.find_open_checkout_url(customer_id=customer_id)
+    if open_url is not None:
+        return CheckoutResponse(url=open_url)
+    if live_state == "pending":
+        raise HTTPException(status_code=409, detail="subscription_pending")
+
     url = gateway.create_checkout_session(
         customer_id=customer_id,
         price_id=settings.stripe_price_id,
@@ -60,6 +72,15 @@ async def create_checkout_session(
         cancel_url=f"{settings.app_url}/pricing",
     )
     return CheckoutResponse(url=url)
+
+
+def _live_subscription_state(gateway: RealStripeGateway, customer_id: str) -> str | None:
+    statuses = {sub.status for sub in gateway.list_subscriptions(customer_id=customer_id)}
+    if statuses & {"active", "trialing"}:
+        return "active"
+    if statuses & {"incomplete", "past_due", "unpaid"}:
+        return "pending"
+    return None
 
 
 @router.post("/portal")

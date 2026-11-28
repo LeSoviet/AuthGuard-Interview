@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from pydantic import SecretStr
 
-from app.billing.gateway import RealStripeGateway
+from app.billing.gateway import RealStripeGateway, SubscriptionSummary
 from app.db.models.subscription import Subscription
 from app.db.models.workspace import Workspace
 
@@ -22,6 +22,8 @@ class CheckoutGatewayStub:
 
     customers: dict[str, str] = field(default_factory=dict)
     emails: dict[str, str | None] = field(default_factory=dict)
+    subscriptions: list[SubscriptionSummary] = field(default_factory=list)
+    open_url: str | None = None
     last_checkout: dict | None = None
     last_portal: dict | None = None
 
@@ -30,6 +32,12 @@ class CheckoutGatewayStub:
         self.customers[workspace_id] = customer_id
         self.emails[customer_id] = email
         return customer_id
+
+    def list_subscriptions(self, *, customer_id: str) -> list[SubscriptionSummary]:  # noqa: ARG002
+        return self.subscriptions
+
+    def find_open_checkout_url(self, *, customer_id: str) -> str | None:  # noqa: ARG002
+        return self.open_url
 
     def create_checkout_session(self, **kwargs) -> str:  # noqa: ANN003
         self.last_checkout = kwargs
@@ -46,6 +54,17 @@ def _configure(client) -> CheckoutGatewayStub:  # noqa: ANN001
     app.state.settings.stripe_price_id = _PRICE_ID
     app.state.settings.stripe_secret_key = SecretStr("sk_test_wired")
     return app.state.stripe_gateway
+
+
+def _live_subscription(status: str) -> SubscriptionSummary:
+    return SubscriptionSummary(
+        id="sub_live",
+        status=status,
+        price_id=_PRICE_ID,
+        created=1,
+        period_start=None,
+        period_end=None,
+    )
 
 
 async def _workspace_id(client) -> str:  # noqa: ANN001
@@ -87,6 +106,39 @@ async def test_checkout_reuses_a_stored_customer(client) -> None:  # noqa: ANN00
     assert (await client.post("/api/billing/checkout")).status_code == 200
     assert (await client.post("/api/billing/checkout")).status_code == 200
     assert list(gateway.customers) == [workspace_id]  # exactly one customer ever
+
+
+async def test_checkout_with_live_active_subscription_goes_to_portal(client) -> None:  # noqa: ANN001
+    gateway = _configure(client)
+    gateway.subscriptions = [_live_subscription("active")]
+
+    response = await client.post("/api/billing/checkout")
+
+    assert response.status_code == 200
+    assert response.json()["url"].startswith("https://billing.stripe.com/")
+    assert gateway.last_checkout is None  # never opens a second checkout
+
+
+async def test_checkout_with_pending_subscription_conflicts(client) -> None:  # noqa: ANN001
+    gateway = _configure(client)
+    gateway.subscriptions = [_live_subscription("incomplete")]
+
+    response = await client.post("/api/billing/checkout")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "subscription_pending"
+    assert gateway.last_checkout is None
+
+
+async def test_checkout_reuses_an_open_session(client) -> None:  # noqa: ANN001
+    gateway = _configure(client)
+    gateway.open_url = "https://checkout.stripe.com/existing"
+
+    response = await client.post("/api/billing/checkout")
+
+    assert response.status_code == 200
+    assert response.json()["url"] == "https://checkout.stripe.com/existing"
+    assert gateway.last_checkout is None
 
 
 async def test_checkout_for_pro_goes_to_the_portal(client) -> None:  # noqa: ANN001
