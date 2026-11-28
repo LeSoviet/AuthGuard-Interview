@@ -9,7 +9,7 @@ hide. This file maps each piece to its job, with real catches from development.
 | Piece | Job |
 |---|---|
 | `scripts/check.sh` | The one gate: lint (ruff), format check, static types (pyright), pytest, web lint+typecheck. Run it manually with `bash scripts/check.sh` before finishing any task; CI runs the same thing on every push. |
-| `.github/workflows/ci.yml` | `api`, `web`, `e2e` and `portability` jobs with a real PostgreSQL service; E2E traces upload on failure. |
+| `.github/workflows/ci.yml` | `api`, `web` and `portability` jobs with a real PostgreSQL service. The `e2e` job is paused until phase 2; the suite and traces stay in `e2e/`. |
 | `scripts/e2e.sh` | Starts API (fake extractor) + web, waits for health, runs the Playwright suite, tears both down. |
 | `ci.yml` portability job | Fails on absolute host paths, home directories or foreign-shell commands, so a fresh clone runs on any OS. |
 

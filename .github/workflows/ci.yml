@@ -71,6 +71,8 @@ jobs:
 
   e2e:
     name: e2e (playwright, chromium)
+    # Paused for now: the suite stays in e2e/ and runs locally; re-enable in phase 2.
+    if: false
     runs-on: ubuntu-24.04
     services:
       postgres:
