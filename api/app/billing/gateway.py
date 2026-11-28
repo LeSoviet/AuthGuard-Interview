@@ -61,6 +61,18 @@ def _period(value: Any) -> datetime | None:
     return datetime.fromtimestamp(int(value), tz=UTC)
 
 
+def _mapping(value: Any) -> Mapping[str, Any]:
+    """Stripe SDK objects in this version are not dicts; normalize them."""
+    if isinstance(value, Mapping):
+        return value
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        converted = to_dict()
+        if isinstance(converted, Mapping):
+            return converted
+    return {}
+
+
 class RealStripeGateway:
     """Thin wrapper: translate SDK objects into the normalized shapes above."""
 
@@ -73,7 +85,6 @@ class RealStripeGateway:
                 "Any",
                 {
                     "email": email,
-                    "client_reference_id": workspace_id,
                     "metadata": {"workspace_id": workspace_id, "source": "authguard"},
                 },
             )
@@ -117,15 +128,18 @@ class RealStripeGateway:
         return [self._summarize(sub) for sub in subscriptions]
 
     def _summarize(self, sub: Any) -> SubscriptionSummary:
-        items: Mapping[str, Any] = {
-            item.get("id"): item for item in sub.get(_SUBSCRIPTION_ITEM, {}).get("data", [])
+        data = _mapping(sub)
+        items = {
+            item.get("id"): item
+            for item in _mapping(data.get(_SUBSCRIPTION_ITEM, {})).get("data", [])
         }
         first = next(iter(items.values()), {}) if items else {}
+        price = _mapping(first.get("price", {}))
         return SubscriptionSummary(
-            id=str(sub.get("id", "")),
-            status=str(sub.get("status", "")),
-            price_id=str((first.get("price", {}) or {}).get("id", "")),
-            created=int(sub.get("created", 0)),
+            id=str(data.get("id", "")),
+            status=str(data.get("status", "")),
+            price_id=str(price.get("id", "")),
+            created=int(data.get("created", 0)),
             period_start=_period(first.get(_PERIOD_START)),
             period_end=_period(first.get(_PERIOD_END)),
         )

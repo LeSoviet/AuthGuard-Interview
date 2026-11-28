@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any, cast
 
 from pydantic import SecretStr
 
+from app.billing.gateway import RealStripeGateway
 from app.db.models.subscription import Subscription
 from app.db.models.workspace import Workspace
 
@@ -122,3 +125,54 @@ async def test_portal_with_customer_returns_url(client) -> None:  # noqa: ANN001
     portal = await client.post("/api/billing/portal")
     assert portal.status_code == 200
     assert portal.json()["url"].startswith("https://billing.stripe.com/")
+
+
+def test_real_customer_create_sends_only_supported_params() -> None:
+    class Customers:
+        params: dict[str, object] | None = None
+
+        def create(self, *, params: dict[str, object]) -> SimpleNamespace:
+            self.params = params
+            return SimpleNamespace(id="cus_real")
+
+    gateway = object.__new__(RealStripeGateway)
+    customers = Customers()
+    cast("Any", gateway)._client = SimpleNamespace(customers=customers)  # noqa: SLF001
+
+    assert gateway.create_customer(workspace_id="ws_1") == "cus_real"
+    assert customers.params is not None
+    assert "client_reference_id" not in customers.params
+    assert customers.params["metadata"] == {"workspace_id": "ws_1", "source": "authguard"}
+
+
+def test_real_list_subscriptions_converts_sdk_objects() -> None:
+    class Subscription:
+        def to_dict(self) -> dict[str, object]:
+            return {
+                "id": "sub_1",
+                "status": "active",
+                "created": 10,
+                "items": {
+                    "data": [
+                        {
+                            "id": "si_1",
+                            "price": {"id": "price_1"},
+                            "current_period_start": 1_700_000_000,
+                            "current_period_end": 1_702_000_000,
+                        }
+                    ]
+                },
+            }
+
+    class Subscriptions:
+        def list(self, *, params: dict[str, object]) -> SimpleNamespace:
+            assert params["customer"] == "cus_1"
+            return SimpleNamespace(data=[Subscription()])
+
+    gateway = object.__new__(RealStripeGateway)
+    cast("Any", gateway)._client = SimpleNamespace(subscriptions=Subscriptions())  # noqa: SLF001
+
+    summaries = gateway.list_subscriptions(customer_id="cus_1")
+    assert summaries[0].id == "sub_1"
+    assert summaries[0].status == "active"
+    assert summaries[0].price_id == "price_1"
