@@ -7,7 +7,7 @@ import { Alert } from "@/components/arc/alert/alert";
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
-import { Select } from "@/components/arc/select/select";
+import { ScrollArea } from "@/components/arc/scroll-area/scroll-area";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { Stepper } from "@/components/arc/stepper/stepper";
 import { Textarea } from "@/components/arc/textarea/textarea";
@@ -69,9 +69,22 @@ function orderLetters(letters: SampleLetter[]): SampleLetter[] {
   });
 }
 
-function letterLabel(letter: SampleLetter): string {
-  const label = letter.title.replace(" - ", " · ");
-  return letter.title === GOLDEN_TITLE ? `${label} · golden scenario` : label;
+/** "Payer - description" becomes "Payer" plus the description shown under it. */
+function splitTitle(letter: SampleLetter): { payer: string; caseName: string } {
+  const [payer, ...rest] = letter.title.split(" - ");
+  return rest.length
+    ? { payer, caseName: rest.join(" - ") }
+    : { payer: "Other", caseName: letter.title };
+}
+
+/** Sections keep the golden scenario in the first group. */
+function groupByPayer(letters: SampleLetter[]): [string, SampleLetter[]][] {
+  const groups = new Map<string, SampleLetter[]>();
+  for (const letter of orderLetters(letters)) {
+    const { payer } = splitTitle(letter);
+    groups.set(payer, [...(groups.get(payer) ?? []), letter]);
+  }
+  return [...groups];
 }
 
 function ResultsTable({ run }: { run: CheckRun }) {
@@ -266,10 +279,6 @@ export default function DemoPage() {
   const goldenCsvMatches =
     draft?.patient_ref.value === "PT-1001" && draft?.payer.value === "Sunrise Health";
   const missingApproval = draft ? missingRequiredFields(draft) : [];
-  const options = (samples ? orderLetters(samples.letters) : []).map((letter) => ({
-    value: letter.id,
-    label: letterLabel(letter),
-  }));
 
   return (
     <main className={styles.main}>
@@ -315,28 +324,58 @@ export default function DemoPage() {
             {step === 0 && (
               <div className={styles.pickerGrid}>
                 <div className={styles.picker}>
-                  <div data-testid="sample-letter">
-                    {samples ? (
-                      <Select
-                        label="Sample letter"
-                        value={letterId}
-                        onValueChange={(next) => {
-                          const letter = samples.letters.find((item) => item.id === next);
-                          setLetterId(next);
-                          setLetterText(letter?.text ?? "");
-                        }}
-                        placeholder="Choose a synthetic letter"
-                        description={`${samples.letters.length} synthetic cases, golden scenario first.`}
-                        options={options}
-                      />
-                    ) : samplesLoading ? (
-                      <Skeleton label="Loading samples" lines={2} />
-                    ) : (
-                      <Button type="button" variant="secondary" onClick={() => void loadSamples()}>
-                        Load samples again
-                      </Button>
-                    )}
-                  </div>
+                  <h3 className={styles.pickerTitle}>Sample letter</h3>
+                  {samples ? (
+                    <ScrollArea
+                      label="Sample letters"
+                      maxHeight={300}
+                      className={styles.sampleScroll}
+                    >
+                      <div className={styles.sampleGroups}>
+                        {groupByPayer(samples.letters).map(([payer, letters]) => (
+                          <section key={payer} className={styles.sampleGroup}>
+                            <h4 className={styles.samplePayer}>{payer}</h4>
+                            <ul className={styles.sampleList}>
+                              {letters.map((letter) => {
+                                const { caseName } = splitTitle(letter);
+                                const isGolden = letter.title === GOLDEN_TITLE;
+                                return (
+                                  <li key={letter.id}>
+                                    <button
+                                      type="button"
+                                      data-testid="sample-letter"
+                                      aria-pressed={letterId === letter.id}
+                                      onClick={() => {
+                                        setLetterId(letter.id);
+                                        setLetterText(letter.text);
+                                      }}
+                                      className={styles.sampleItem}
+                                    >
+                                      <span className={styles.bullet} aria-hidden="true">
+                                        ·
+                                      </span>
+                                      <span className={styles.sampleCase}>{caseName}</span>
+                                      {isGolden && (
+                                        <Badge tone="info" size="sm">
+                                          Golden
+                                        </Badge>
+                                      )}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </section>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  ) : samplesLoading ? (
+                    <Skeleton label="Loading samples" lines={3} />
+                  ) : (
+                    <Button type="button" variant="secondary" onClick={() => void loadSamples()}>
+                      Load samples again
+                    </Button>
+                  )}
                   <p className={styles.pickerHint}>
                     The list is ordered from the golden scenario to the edge cases. Only
                     the golden letter has a matching session file; paste a CSV for the
