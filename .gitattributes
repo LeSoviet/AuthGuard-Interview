@@ -1,4 +1,4 @@
-# Normalize to LF in the repo; keep bash runnable on WSL checkouts.
+# Normalize to LF in the repo so the scripts run on any POSIX shell.
 * text=auto
 *.sh text eol=lf
 *.py text eol=lf

@@ -22,7 +22,7 @@ Supabase. Free instances may sleep: check this and wake the API before any demo.
 
 ## 2. Setup checklist (Sat 13:00)
 
-- [ ] On Windows, work inside WSL2 (scripts are bash)
+- [ ] Run natively on Windows, macOS or Linux (invoke bash scripts with `bash scripts/...`)
 - [ ] Preflight: `git --version && uv --version && node -v && docker ps && stripe --version && opencode --version`
 - [ ] `stripe login` against your sandbox
 - [ ] One test call to Groq succeeds

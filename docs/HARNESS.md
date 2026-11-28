@@ -9,9 +9,9 @@ hide. This file maps each piece to its job, with real catches from development.
 | Piece | Job |
 |---|---|
 | `scripts/check.sh` | The one gate: lint (ruff), format check, static types (pyright), pytest, web lint+typecheck. Run it manually with `bash scripts/check.sh` before finishing any task; CI runs the same thing on every push. |
-| `.github/workflows/ci.yml` | `api`, `web` and `e2e` jobs with a real PostgreSQL service; E2E traces upload on failure. |
+| `.github/workflows/ci.yml` | `api`, `web`, `e2e` and `portability` jobs with a real PostgreSQL service; E2E traces upload on failure. |
 | `scripts/e2e.sh` | Starts API (fake extractor) + web, waits for health, runs the Playwright suite, tears both down. |
-| `hooks/pre-commit` + `.opencode/plugins-disabled/quality-gate.ts` | The same gate on commits and after every file edit. **Disabled by default** — the full suite takes ~1–2 minutes, which stalls interactive work (two gates also race each other's test database). Reactivate with `git config core.hooksPath hooks` and by moving the plugin back to `.opencode/plugins/quality-gate/index.ts`. Verified working during development: the plugin caught a red gate mid-edit and reported it in-session. |
+| `ci.yml` portability job | Fails on absolute host paths, home directories or foreign-shell commands, so a fresh clone runs on any OS. |
 
 ## Tests layered by trust
 
@@ -55,8 +55,5 @@ hide. This file maps each piece to its job, with real catches from development.
 
 ## Known gaps (tracked, not hidden)
 
-- The `.opencode` plugin quality gate (run `scripts/check.sh` after edits)
-  needs verification against the installed opencode version before it claims
-  anything — config keys differ between versions.
 - Groq-mode eval numbers require a `GROQ_API_KEY`; the committed
   `evals/results.json` is the fake baseline until then.

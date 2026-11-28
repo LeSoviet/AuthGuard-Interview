@@ -32,29 +32,40 @@ stubs, workspace cookie identity, Stripe/Groq wiring deferred to phase 1 lanes.
 - `scripts/check.sh` — lint, type checks and tests for the whole repo
 - `scripts/e2e.sh` — starts API+web and runs Playwright
 
-## Run locally (Windows native)
+## Run locally (any OS)
 
-Everything runs on Windows: `uv` (Python), `npm` (Next.js) and PostgreSQL
-reachable at `127.0.0.1:5432` (a WSL `service postgresql start` works well —
-the API only needs the port). Set `DATABASE_URL=...@127.0.0.1:5432/...` in
-`api/.env`: asyncpg resolves `localhost` to IPv6 and the WSL listener takes
-only IPv4.
+Everything runs natively: `uv` for the API, `npm` for the web app, and
+PostgreSQL reachable at `127.0.0.1:5432` (or start the pinned container with
+`docker compose up -d db`). Run each block from the repo root.
 
-```powershell
+```bash
 cd api
 uv sync
 uv run alembic upgrade head
 uv run python -m scripts.seed_payer_config
-uv run uvicorn app.main:app --reload   # http://localhost:8000/docs
-cd ..\web
+uv run uvicorn app.main:app --reload   # http://127.0.0.1:8000/docs
+```
+
+```bash
+cd web
 npm ci
 npm run dev                            # http://localhost:3000 (proxies /api/*)
 ```
 
-`web/node_modules` belongs to Windows: CI and any Linux runs get their own
-install from a separate checkout or a fresh `npm ci`.
+Set `DATABASE_URL=...@127.0.0.1:5432/...` in `api/.env`: asyncpg resolves
+`localhost` to IPv6 on some hosts while PostgreSQL listens on IPv4.
+
+Install dependencies from the same OS that runs the dev server; CI and other
+platforms get their own `npm ci`.
 
 Environment: copy `api/.env.example` to `api/.env` and fill in test-mode keys.
 `EXTRACTOR=fake` keeps the demo off Groq (refuses to start in production);
 Stripe keys must start with `sk_test_`, and paid access comes only from the
 subscription row the webhook writes.
+
+## Checks
+
+```bash
+bash scripts/check.sh   # lint, types, tests and web gates
+bash scripts/e2e.sh     # Playwright suite (starts API + web)
+```

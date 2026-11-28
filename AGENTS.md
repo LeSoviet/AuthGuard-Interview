@@ -26,8 +26,8 @@ No LLM call may produce or change a PASS / WARN / BLOCK result.
 - `docs/`
 
 ## Commands
-`./scripts/check.sh` runs lint, type checks and tests. Run it before saying a task is done.
-`./scripts/e2e.sh` runs Playwright. Run it after merges and UI changes.
+`bash scripts/check.sh` runs lint, type checks and tests. Run it before saying a task is done.
+`bash scripts/e2e.sh` runs Playwright. Run it after merges and UI changes.
 
 ## Hard rules
 1. Synthetic data only. Never add real names, payer IDs or patient data.
@@ -44,6 +44,10 @@ No LLM call may produce or change a PASS / WARN / BLOCK result.
 11. The fake extractor and seed scripts must refuse to run in production.
 12. Keep `data-testid` values stable. E2E uses no fixed sleeps and no real Stripe or Groq calls.
 13. Use browser tools only against localhost or this project's own deployment.
+14. No machine-specific paths or host commands in the repo: no absolute drive paths,
+    user home directories, mount prefixes or Windows-Subsystem-for-Linux commands.
+    Resolve every path relative to the repo root so a fresh clone runs on Windows,
+    macOS and Linux. CI fails on violations.
 
 ## Working agreement
 - Edit only the directories assigned to your lane.

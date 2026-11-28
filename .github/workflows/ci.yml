@@ -6,6 +6,19 @@ on:
   pull_request:
 
 jobs:
+  portability:
+    name: portability (no host-specific paths)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fail on machine-specific paths or commands
+        run: |
+          if git grep -n -i -E '(^|[^[:alnum:]_])[A-Za-z]:[\\/]|/mnt/[a-z]/|/(Users|home)/[A-Za-z0-9._-]+|%USERPROFILE%|%APPDATA%|(^|[^[:alnum:]_])wsl(\.exe)?([^[:alnum:]_]|$)' -- . ':(exclude).github/workflows/ci.yml'; then
+            echo "::error::Machine-specific path or foreign-shell command; resolve paths relative to the repo root."
+            exit 1
+          fi
+          echo "portability: clean"
+
   api:
     name: api (lint, types, tests)
     runs-on: ubuntu-latest
