@@ -9,9 +9,13 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncIterator
 
+from app.settings import Settings
+
+# Follow the configured server (api/.env) and swap in the dedicated test database,
+# so a local Postgres on a non-default port does not need a second env var.
 os.environ.setdefault(
     "DATABASE_URL",
-    "postgresql+asyncpg://authguard:authguard@localhost:5432/authguard_test",
+    Settings().database_url.rsplit("/", 1)[0] + "/authguard_test",
 )
 
 import pytest
@@ -24,7 +28,6 @@ from sqlalchemy import text
 
 from app.db.session import create_engine
 from app.main import create_app
-from app.settings import Settings
 
 TEST_DATABASE_URL = os.environ["DATABASE_URL"]
 
@@ -60,6 +63,10 @@ def app() -> FastAPI:
             app_env="local",
             database_url=TEST_DATABASE_URL,
             extractor="fake",
+            stripe_secret_key=None,
+            stripe_price_id=None,
+            stripe_webhook_secret=None,
+            groq_api_key=None,
         )
     )
 

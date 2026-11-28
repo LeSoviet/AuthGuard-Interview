@@ -116,4 +116,4 @@ async def test_model_output_missing_fields_fails_validation() -> None:
 
 def test_client_requires_the_api_key() -> None:
     with pytest.raises(RuntimeError):
-        GroqExtractor(Settings(extractor="groq"))
+        GroqExtractor(Settings(extractor="groq", groq_api_key=None))
