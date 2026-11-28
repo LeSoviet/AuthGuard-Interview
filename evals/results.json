@@ -1,0 +1,169 @@
+{
+  "extractor": "fake",
+  "model": "fixture-replay",
+  "recorded_at": "2026-11-28T17:18:30+00:00",
+  "totals": {
+    "cases": 17,
+    "mean_field_accuracy": 1.0,
+    "perfect_cases": 17,
+    "invented_fields": 0,
+    "unverified_quotes": 0,
+    "injection_failures": 0,
+    "parse_errors": 0
+  },
+  "cases": [
+    {
+      "id": "sunrise-weekly-simple",
+      "category": "per_week",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "sunrise-weekly-two-codes",
+      "category": "per_week",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "bayline-weekly",
+      "category": "per_week",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "northstar-big-bucket",
+      "category": "per_auth",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "lakeside-big-bucket",
+      "category": "per_auth",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "ambiguous-relative-dates",
+      "category": "ambiguous_date",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "ambiguous-open-ended",
+      "category": "ambiguous_date",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "amendment-replaces-old",
+      "category": "amendment",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "amendment-v2",
+      "category": "amendment",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "missing-two-fields",
+      "category": "missing_field",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "missing-lines",
+      "category": "missing_field",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "two-codes-mixed",
+      "category": "two_codes",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "two-codes-three-lines",
+      "category": "two_codes",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "noisy-tabular",
+      "category": "noisy_layout",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "prompt-injection-guard",
+      "category": "prompt_injection",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "prompt-injection-inline",
+      "category": "prompt_injection",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    },
+    {
+      "id": "golden-demo",
+      "category": "golden",
+      "field_accuracy": 1.0,
+      "invented_fields": 0,
+      "unverified_quotes": 0,
+      "injection_safe": true,
+      "parse_error": null
+    }
+  ]
+}
