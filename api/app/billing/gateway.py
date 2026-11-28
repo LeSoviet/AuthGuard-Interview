@@ -1,0 +1,131 @@
+"""Stripe gateway: the only module that touches the Stripe SDK.
+
+The webhook and billing routes depend on :class:`StripeGateway` (a protocol),
+so tests swap in fakes and production gets the real SDK client. Live keys are
+refused at settings level; this module never sees one.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Protocol, cast
+
+import stripe
+
+_SUBSCRIPTION_ITEM = "items"
+_PERIOD_START = "current_period_start"
+_PERIOD_END = "current_period_end"
+
+
+@dataclass(frozen=True)
+class SubscriptionSummary:
+    """Normalized subscription state the webhook needs (order-tolerant upsert)."""
+
+    id: str
+    status: str
+    price_id: str
+    created: int
+    period_start: datetime | None
+    period_end: datetime | None
+
+
+class StripeGateway(Protocol):
+    """Everything the billing flow needs from Stripe, nothing else."""
+
+    def create_customer(
+        self, *, workspace_id: str, email: str | None = None
+    ) -> str:  # returns customer id
+        ...
+
+    def create_checkout_session(
+        self,
+        *,
+        customer_id: str,
+        price_id: str,
+        workspace_id: str,
+        success_url: str,
+        cancel_url: str,
+    ) -> str:  # returns the hosted checkout URL
+        ...
+
+    def create_portal_session(self, *, customer_id: str, return_url: str) -> str: ...
+
+    def list_subscriptions(self, *, customer_id: str) -> Sequence[SubscriptionSummary]: ...
+
+
+def _period(value: Any) -> datetime | None:
+    if not value:
+        return None
+    return datetime.fromtimestamp(int(value), tz=UTC)
+
+
+class RealStripeGateway:
+    """Thin wrapper: translate SDK objects into the normalized shapes above."""
+
+    def __init__(self, api_key: str) -> None:
+        self._client = stripe.StripeClient(api_key)
+
+    def create_customer(self, *, workspace_id: str, email: str | None = None) -> str:
+        customer = self._client.customers.create(
+            params=cast(
+                "Any",
+                {
+                    "email": email,
+                    "client_reference_id": workspace_id,
+                    "metadata": {"workspace_id": workspace_id, "source": "authguard"},
+                },
+            )
+        )
+        return customer.id
+
+    def create_checkout_session(
+        self,
+        *,
+        customer_id: str,
+        price_id: str,
+        workspace_id: str,
+        success_url: str,
+        cancel_url: str,
+    ) -> str:
+        session_ = self._client.checkout.sessions.create(
+            params=cast(
+                "Any",
+                {
+                    "mode": "subscription",
+                    "customer": customer_id,
+                    "client_reference_id": workspace_id,
+                    "success_url": success_url,
+                    "cancel_url": cancel_url,
+                    "line_items": [{"price": price_id, "quantity": 1}],
+                },
+            )
+        )
+        return str(session_.url)
+
+    def create_portal_session(self, *, customer_id: str, return_url: str) -> str:
+        session_ = self._client.billing_portal.sessions.create(
+            params=cast("Any", {"customer": customer_id, "return_url": return_url})
+        )
+        return str(session_.url)
+
+    def list_subscriptions(self, *, customer_id: str) -> Sequence[SubscriptionSummary]:
+        subscriptions = self._client.subscriptions.list(
+            params=cast("Any", {"customer": customer_id, "status": "all", "limit": 20})
+        ).data
+        return [self._summarize(sub) for sub in subscriptions]
+
+    def _summarize(self, sub: Any) -> SubscriptionSummary:
+        items: Mapping[str, Any] = {
+            item.get("id"): item for item in sub.get(_SUBSCRIPTION_ITEM, {}).get("data", [])
+        }
+        first = next(iter(items.values()), {}) if items else {}
+        return SubscriptionSummary(
+            id=str(sub.get("id", "")),
+            status=str(sub.get("status", "")),
+            price_id=str((first.get("price", {}) or {}).get("id", "")),
+            created=int(sub.get("created", 0)),
+            period_start=_period(first.get(_PERIOD_START)),
+            period_end=_period(first.get(_PERIOD_END)),
+        )

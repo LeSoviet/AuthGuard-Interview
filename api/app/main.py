@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.billing.gateway import RealStripeGateway
 from app.db.session import create_engine, create_session_factory
 from app.routes import api_router
 from app.routes.health import health_router
@@ -15,8 +16,12 @@ from app.settings import Settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = create_engine(app.state.settings.database_url)
+    settings: Settings = app.state.settings
+    engine = create_engine(settings.database_url)
     app.state.session_factory = create_session_factory(engine)
+    # Billing is optional in development: without a test key the routes answer 501.
+    if settings.stripe_secret_key is not None:
+        app.state.stripe_gateway = RealStripeGateway(settings.stripe_secret_key.get_secret_value())
     yield
     await engine.dispose()
 

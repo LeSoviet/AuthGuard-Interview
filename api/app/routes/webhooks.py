@@ -1,17 +1,67 @@
 """POST /api/webhooks/stripe: called by Stripe directly (not through the web proxy).
 
-Lane C (phase 1) implements the handler: verify the signature on the raw body
-(400 otherwise), insert the event id inside the effect transaction, upsert the
-subscription from a fresh Stripe listing (order-tolerant), and return 500 on any
-error so Stripe retries.
+Invalid signatures get a 400; already-processed event ids get a 200 with no
+effects; any processing error rolls back and returns 500 so Stripe retries.
 """
 
+import stripe as stripe_sdk
 from fastapi import APIRouter, HTTPException, Request
+
+from app.billing.webhooks import process_stripe_event, record_event
+from app.db.session import SessionDep
+from app.dependencies import SettingsDep
 
 router = APIRouter(tags=["webhooks"])
 
 
 @router.post("/webhooks/stripe")
-async def stripe_webhook(request: Request) -> dict[str, str]:
-    await request.body()  # the raw body: signature verification must never see a reparsed payload
-    raise HTTPException(status_code=501, detail="webhook handling implemented in phase 1 (lane C)")
+async def stripe_webhook(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> dict[str, bool]:
+    payload = await request.body()
+    signature = request.headers.get("stripe-signature")
+    # The signature is verified on the raw body, never a reparsed payload.
+    if not settings.stripe_webhook_secret or not signature:
+        raise HTTPException(status_code=400, detail="webhook_not_configured")
+    try:
+        event = stripe_sdk.Webhook.construct_event(
+            payload,
+            signature,
+            settings.stripe_webhook_secret.get_secret_value(),
+        )
+    except (ValueError, stripe_sdk.SignatureVerificationError) as error:
+        raise HTTPException(status_code=400, detail="invalid_signature") from error
+
+    fresh = await record_event(session, event_id=event.id, event_type=event.type)
+    if not fresh:
+        return {"received": True}  # already processed: no duplicate effects
+
+    gateway = getattr(request.app.state, "stripe_gateway", None)
+    if gateway is None:
+        raise HTTPException(status_code=500, detail="stripe_gateway_missing")
+
+    await process_stripe_event(
+        session,
+        gateway,
+        event_type=event.type,
+        data=_event_data(event),
+    )
+    return {"received": True}
+
+
+def _event_data(event: object) -> dict:
+    """StripeObject exposes .to_dict(); plain dicts (fakes) pass through."""
+    raw = getattr(event, "data").object  # noqa: B009
+    if isinstance(raw, dict):
+        return raw
+    to_dict = getattr(raw, "to_dict", None)
+    if not callable(to_dict):
+        message = "stripe event object is neither a mapping nor convertible"
+        raise TypeError(message)
+    payload = to_dict()
+    if not isinstance(payload, dict):
+        message = "unexpected stripe event payload shape"
+        raise TypeError(message)
+    return payload
