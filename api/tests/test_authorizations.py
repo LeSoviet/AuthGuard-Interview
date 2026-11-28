@@ -106,6 +106,53 @@ async def test_approve_completes_and_writes_audit(client) -> None:  # noqa: ANN0
     assert again.status_code == 409
 
 
+async def test_patch_writes_an_audit_event_with_field_names_only(client) -> None:  # noqa: ANN001
+    """Hard rule 7: every approval OR edit writes an audit event (IDs+fields)."""
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    draft = await _create_draft(client, golden_letter())
+
+    assert (await client.get("/api/me")).status_code == 200
+    patched = await client.patch(
+        f"/api/authorizations/{draft['id']}",
+        json={"patient_ref": {"value": "PT-2002"}},
+    )
+    assert patched.status_code == 200
+
+    async with session_factory() as session:
+        events = (await session.scalars(select(AuditEvent))).all()
+    assert len(events) == 1
+    assert events[0].action == "edit_prior_auth"
+    assert events[0].field_names == ["patient_ref"]  # names only, never values
+    assert events[0].entity_id == uuid.UUID(draft["id"])
+
+
+async def test_confirm_only_patch_audits_the_confirmed_path(client) -> None:  # noqa: ANN001
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    tampered = golden_letter().replace("40 units per week", "45 units per week")
+    draft = await _create_draft(client, tampered)
+    confirmed = await client.patch(
+        f"/api/authorizations/{draft['id']}",
+        json={"confirm": ["lines[0].units_approved"]},
+    )
+    assert confirmed.status_code == 200
+
+    async with session_factory() as session:
+        actions = (await session.scalars(select(AuditEvent.action))).all()
+        fields = (await session.scalars(select(AuditEvent.field_names))).first()
+    assert actions == ["edit_prior_auth"]
+    assert fields == ["lines[0].units_approved"]
+
+
+async def test_noop_patch_writes_no_audit_event(client) -> None:  # noqa: ANN001
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    draft = await _create_draft(client, golden_letter())
+    response = await client.patch(f"/api/authorizations/{draft['id']}", json={})
+    assert response.status_code == 200
+
+    async with session_factory() as session:
+        assert (await session.scalars(select(AuditEvent.id))).all() == []
+
+
 async def test_unknown_id_is_404(client) -> None:  # noqa: ANN001
     random_id = uuid.uuid4()
     assert (await client.get(f"/api/authorizations/{random_id}")).status_code == 404

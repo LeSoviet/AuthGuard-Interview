@@ -1,15 +1,18 @@
 """Stripe checkout and billing portal.
 
 Checkout: reuse or create the Stripe customer for the workspace, then a
-mode=subscription session. A workspace already on Pro goes to the portal
+mode=subscription session; the workspace row is locked so concurrent checkouts
+cannot mint two customers. A workspace already on Pro goes to the portal
 instead (hard rule 6: paid access comes from the subscription row, never from
 the redirect).
 """
 
 from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import select
 
 from app.billing import plan_for_workspace
 from app.billing.gateway import RealStripeGateway
+from app.db.models.workspace import Workspace
 from app.db.session import SessionDep
 from app.dependencies import WorkspaceDep
 from app.schemas.billing import CheckoutResponse, PortalResponse
@@ -39,14 +42,20 @@ async def create_checkout_session(
             url=_portal_url(gateway, workspace.stripe_customer_id, settings.app_url)
         )
 
-    customer_id = workspace.stripe_customer_id
+    # Lock the workspace row across the customer create/store (PLAN.md, Billing).
+    locked = await session.scalar(
+        select(Workspace).where(Workspace.id == workspace.id).with_for_update()
+    )
+    if locked is None:
+        raise HTTPException(status_code=404, detail="workspace_not_found")
+    customer_id = locked.stripe_customer_id
     if customer_id is None:
-        customer_id = gateway.create_customer(workspace_id=str(workspace.id))
-        workspace.stripe_customer_id = customer_id
+        customer_id = gateway.create_customer(workspace_id=str(locked.id))
+        locked.stripe_customer_id = customer_id
     url = gateway.create_checkout_session(
         customer_id=customer_id,
         price_id=settings.stripe_price_id,
-        workspace_id=str(workspace.id),
+        workspace_id=str(locked.id),
         success_url=f"{settings.app_url}/billing/success?session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{settings.app_url}/pricing",
     )

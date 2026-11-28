@@ -55,7 +55,13 @@ async def process_stripe_event(
     if event_type not in _HANDLED_TYPES:
         return False
     if event_type == "checkout.session.completed":
-        return await _link_customer(session, data)
+        linked = await _link_customer(session, data)
+        customer_id = str(data.get("customer", ""))
+        # The subscription event may have arrived before this link existed
+        # (out-of-order refresh found no workspace): pull the fresh listing now.
+        if linked and customer_id:
+            await _refresh_subscription(session, gateway, customer_id=customer_id)
+        return linked
     return await _refresh_subscription(session, gateway, customer_id=str(data.get("customer", "")))
 
 
@@ -78,6 +84,8 @@ async def _link_customer(session: AsyncSession, data: dict) -> bool:
     if workspace is None:
         return False  # unknown workspace: accepted (200), Stripe may retry state elsewhere
     workspace.stripe_customer_id = customer_id
+    # autoflush is off: the refresh below must see the linked customer in-transaction.
+    await session.flush()
     return True
 
 
@@ -88,8 +96,9 @@ async def _refresh_subscription(
     customer_id: str,
 ) -> bool:
     """Upsert (or drop) the subscription row from a fresh Stripe listing."""
+    # The plan locks the workspace row before the read/list/upsert trio.
     workspace_id = await session.scalar(
-        select(Workspace.id).where(Workspace.stripe_customer_id == customer_id)
+        select(Workspace.id).where(Workspace.stripe_customer_id == customer_id).with_for_update()
     )
     if workspace_id is None:
         return False

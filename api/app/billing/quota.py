@@ -35,7 +35,7 @@ class QuotaExceededError(Exception):
 
 
 class DailyCapExceededError(Exception):
-    """Raised on reserve when the deployment's daily cap was reached."""
+    """Raised on reserve when the workspace's daily extraction cap was reached."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +116,8 @@ async def reserve_usage(
 
 
 async def _day_used(session: AsyncSession, workspace_id: uuid.UUID) -> int:
-    day_start = datetime.combine(datetime.now(tz=UTC).astimezone().date(), time.min, tzinfo=UTC)
+    # Pure-UTC window: local dates would shift the cap on non-UTC hosts.
+    day_start = datetime.combine(datetime.now(tz=UTC).date(), time.min, tzinfo=UTC)
     return int(
         await session.scalar(
             select(func.count())

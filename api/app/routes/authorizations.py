@@ -1,7 +1,8 @@
 """Review screen API: GET / PATCH /api/authorizations/{id} and approve.
 
 Only the workspace that owns a draft can see or edit it (every query filters by
-workspace_id, AGENTS.md hard rule 3). Approvals write an audit event (rule 7).
+workspace_id, AGENTS.md hard rule 3). Approvals and edits write audit events
+with IDs and field names only (rule 7).
 """
 
 from __future__ import annotations
@@ -90,6 +91,32 @@ async def patch_authorization(
         ]
     draft.extraction = data
     await session.flush()
+
+    # Every approval or edit writes an audit event: IDs and field names only
+    # (AGENTS.md hard rule 7), never the edited values.
+    edited_fields = [
+        key
+        for key, patch in (
+            ("patient_ref", body.patient_ref),
+            ("payer", body.payer),
+            ("auth_number", body.auth_number),
+            ("start_date", body.start_date),
+            ("end_date", body.end_date),
+        )
+        if patch is not None
+    ]
+    if body.lines is not None:
+        edited_fields.extend(f"lines[{index}]" for index in range(len(body.lines)))
+    edited_fields.extend(body.confirm)
+    if edited_fields:
+        await record_audit_event(
+            session,
+            workspace_id=workspace.id,
+            action="edit_prior_auth",
+            entity_type="prior_auth",
+            entity_id=draft.id,
+            field_names=edited_fields,
+        )
     return _draft_response(draft)
 
 

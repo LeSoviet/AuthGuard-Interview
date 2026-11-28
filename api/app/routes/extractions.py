@@ -60,29 +60,36 @@ async def create_extraction(
         await session.commit()
         raise HTTPException(status_code=503, detail="extraction_unavailable") from error
 
-    await commit_usage(session, reservation)
-    values = drafting.parse_draft_values(payload)
-    draft = PriorAuth(
-        workspace_id=workspace.id,
-        status=PriorAuthStatus.draft,
-        patient_ref=values["patient_ref"],
-        payer=values["payer"],
-        auth_number=values["auth_number"],
-        start_date=values["start_date"],
-        end_date=values["end_date"],
-        source_text=body.text,
-        extraction=drafting.extract_data_from_payload(payload),
-    )
-    draft.lines = [
-        PriorAuthLine(
-            cpt_code=line["cpt_code"],
-            units_approved=line["units_approved"],
-            period=AuthorizationPeriod(line["period"]) if line["period"] else None,
+    try:
+        values = drafting.parse_draft_values(payload)
+        draft = PriorAuth(
+            workspace_id=workspace.id,
+            status=PriorAuthStatus.draft,
+            patient_ref=values["patient_ref"],
+            payer=values["payer"],
+            auth_number=values["auth_number"],
+            start_date=values["start_date"],
+            end_date=values["end_date"],
+            source_text=body.text,
+            extraction=drafting.extract_data_from_payload(payload),
         )
-        for line in values["lines"]
-    ]
-    session.add(draft)
-    await session.flush()
+        draft.lines = [
+            PriorAuthLine(
+                cpt_code=line["cpt_code"],
+                units_approved=line["units_approved"],
+                period=AuthorizationPeriod(line["period"]) if line["period"] else None,
+            )
+            for line in values["lines"]
+        ]
+        session.add(draft)
+        await session.flush()
+    except Exception as error:
+        # Draft persistence failed: the user must not be charged (fail-closed).
+        await release_usage(session, reservation)
+        await session.commit()
+        raise HTTPException(status_code=503, detail="draft_persist_failed") from error
+
+    await commit_usage(session, reservation)
     return drafting.build_response(
         auth_id=draft.id,
         status=draft.status.value,

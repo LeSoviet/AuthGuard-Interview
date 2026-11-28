@@ -210,6 +210,64 @@ async def test_unknown_workspace_is_accepted_silently(client) -> None:  # noqa: 
     assert response.status_code == 200
 
 
+async def test_late_checkout_link_refreshes_the_subscription(client) -> None:  # noqa: ANN001
+    """A subscription event arriving before the customer link must not be lost.
+
+    Linking the checkout session pulls the fresh listing immediately.
+    """
+    _configure(client)
+    customer = "cus_late"
+    _gateway(client).subscriptions[customer] = [
+        SubscriptionStub(id="sub_late", status="active", created=10)
+    ]
+
+    early = _event_payload("evt_early", "customer.subscription.created", {"customer": customer})
+    assert (await _post_event(client, early)).status_code == 200
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    async with session_factory() as session:
+        assert (await session.scalars(select(Subscription.stripe_subscription_id))).all() == []
+
+    workspace_id = (await client.get("/api/me")).json()["workspace_id"]
+    checkout = _event_payload(
+        "evt_checkout",
+        "checkout.session.completed",
+        {"customer": customer, "client_reference_id": workspace_id},
+    )
+    assert (await _post_event(client, checkout)).status_code == 200
+
+    async with session_factory() as session:
+        stored = await session.scalar(select(Subscription.stripe_subscription_id))
+    me = (await client.get("/api/me")).json()
+    assert (stored, me["plan"]) == ("sub_late", "pro")
+
+
+async def test_webhook_failure_rolls_back_and_500s(client) -> None:  # noqa: ANN001
+    """A gateway crash must 500 (Stripe retries) and leave no ledger row."""
+
+    class _ExplodingGateway(StripeGatewayStub):
+        def list_subscriptions(self, *, customer_id: str) -> list[SubscriptionStub]:  # noqa: ARG002
+            message = "stripe listing failed"
+            raise RuntimeError(message)
+
+    _configure(client)
+    client._transport.app.state.stripe_gateway = _ExplodingGateway()  # noqa: SLF001
+    workspace_id = (await client.get("/api/me")).json()["workspace_id"]
+    await _link_customer(client, workspace_id, "cus_explode")
+
+    payload = _event_payload(
+        "evt_boom", "customer.subscription.updated", {"customer": "cus_explode"}
+    )
+    response = await _post_event(client, payload)
+    assert response.status_code == 500
+
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    async with session_factory() as session:
+        events = (await session.scalars(select(StripeEvent.id))).all()
+        subs = (await session.scalars(select(Subscription.stripe_subscription_id))).all()
+    assert events == []  # the ledger insert rolled back with the effects
+    assert subs == []
+
+
 async def test_checkout_session_links_the_customer(client) -> None:  # noqa: ANN001
     _configure(client)
     workspace_id = (await client.get("/api/me")).json()["workspace_id"]
