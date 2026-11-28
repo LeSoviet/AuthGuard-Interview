@@ -8,9 +8,10 @@ hide. This file maps each piece to its job, with real catches from development.
 
 | Piece | Job |
 |---|---|
-| `scripts/check.sh` | Lint (ruff), format check, static types (pyright), the pytest suite, then the web lint+typecheck+. Every change must pass it. Same script in CI and (ideally) in the editor hook, so breaking tests never survives a commit. |
+| `scripts/check.sh` | The one gate: lint (ruff), format check, static types (pyright), pytest, web lint+typecheck. Run it manually with `bash scripts/check.sh` before finishing any task; CI runs the same thing on every push. |
 | `.github/workflows/ci.yml` | `api`, `web` and `e2e` jobs with a real PostgreSQL service; E2E traces upload on failure. |
 | `scripts/e2e.sh` | Starts API (fake extractor) + web, waits for health, runs the Playwright suite, tears both down. |
+| `hooks/pre-commit` + `.opencode/plugins-disabled/quality-gate.ts` | The same gate on commits and after every file edit. **Disabled by default** — the full suite takes ~1–2 minutes, which stalls interactive work (two gates also race each other's test database). Reactivate with `git config core.hooksPath hooks` and by moving the plugin back to `.opencode/plugins/quality-gate/index.ts`. Verified working during development: the plugin caught a red gate mid-edit and reported it in-session. |
 
 ## Tests layered by trust
 

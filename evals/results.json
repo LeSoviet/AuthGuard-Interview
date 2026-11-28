@@ -1,7 +1,7 @@
 {
   "extractor": "fake",
   "model": "fixture-replay",
-  "recorded_at": "2026-11-28T17:18:30+00:00",
+  "recorded_at": "2026-11-28T00:00:00+00:00",
   "totals": {
     "cases": 17,
     "mean_field_accuracy": 1.0,

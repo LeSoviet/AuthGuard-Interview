@@ -83,7 +83,7 @@ jobs:
           node-version: 22
       - run: npx playwright install-deps chromium
         working-directory: e2e
-      - run: ./scripts/e2e.sh
+      - run: bash scripts/e2e.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

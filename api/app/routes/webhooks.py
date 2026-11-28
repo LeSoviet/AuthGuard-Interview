@@ -42,12 +42,16 @@ async def stripe_webhook(
     if gateway is None:
         raise HTTPException(status_code=500, detail="stripe_gateway_missing")
 
-    await process_stripe_event(
-        session,
-        gateway,
-        event_type=event.type,
-        data=_event_data(event),
-    )
+    try:
+        await process_stripe_event(
+            session,
+            gateway,
+            event_type=event.type,
+            data=_event_data(event),
+        )
+    except Exception as error:
+        # Errors roll back (get_db) and surface as 500 so Stripe retries.
+        raise HTTPException(status_code=500, detail="webhook_processing_failed") from error
     return {"received": True}
 
 

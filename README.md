@@ -48,8 +48,7 @@ uv run uvicorn app.main:app --reload  # http://localhost:8000/docs
 
 ```bash
 cd ../web && npm ci && npm run dev    # http://localhost:3000 (WSL forwards to Windows)
-./scripts/e2e.sh                      # full Playwright suite with both servers up
-./scripts/check.sh                    # all quality gates
+bash scripts/e2e.sh                   # full Playwright suite with both servers up./scripts/check.sh                    # all quality gates
 ```
 
 Open the browser from Windows against http://localhost:3000 — WSL2 forwards
