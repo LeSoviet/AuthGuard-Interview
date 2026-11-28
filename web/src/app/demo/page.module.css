@@ -1,6 +1,7 @@
 .main {
   display: flex;
   min-height: 0;
+  flex-direction: row;
   overflow: hidden;
 }
 

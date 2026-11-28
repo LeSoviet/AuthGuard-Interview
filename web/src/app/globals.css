@@ -17,7 +17,7 @@
     display: flex;
     height: 100dvh;
     margin: 0;
-    overflow-y: auto;
+    overflow: hidden;
     flex-direction: column;
     background: var(--background);
     color: var(--foreground);
@@ -37,8 +37,17 @@
   }
 
   main {
+    display: flex;
     flex: 1;
     min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* A page scrolls inside main: its blocks keep their height instead of being
+     squeezed by the flex container before the scrollbar appears. */
+  main > * {
+    flex-shrink: 0;
   }
 
   h1,
@@ -68,6 +77,7 @@
 /* The single page container: max width and gutters live here, never in a block. */
 .page {
   display: grid;
+  flex: 1 0 auto;
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;

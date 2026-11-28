@@ -1,5 +1,6 @@
 .wrap {
   display: flex;
+  flex: 1;
   min-height: 70vh;
   align-items: center;
   justify-content: center;
