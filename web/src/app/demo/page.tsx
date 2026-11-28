@@ -198,6 +198,8 @@ export default function DemoPage() {
 
   const stage = run ? 3 : draft?.status === "approved" ? 2 : draft ? 1 : 0;
   const remaining = me ? Math.max(0, me.limit - me.usage) : 0;
+  const goldenCsvMatches =
+    draft?.patient_ref.value === "PT-1001" && draft?.payer.value === "Sunrise Health";
 
   return (
     <main className="flex-1">
@@ -303,7 +305,7 @@ export default function DemoPage() {
             <p className="mt-1 text-sm text-muted">
               Each upload is checked as a complete history against approved authorizations.
             </p>
-            {samples?.csvs[0] && (
+            {samples?.csvs[0] && goldenCsvMatches && (
               <button
                 type="button"
                 data-testid="sample-csv"
@@ -312,6 +314,12 @@ export default function DemoPage() {
               >
                 {samples.csvs[0].title}
               </button>
+            )}
+            {samples?.csvs[0] && !goldenCsvMatches && (
+              <p className="mt-4 rounded-md border border-line bg-canvas px-3 py-2 text-sm text-muted">
+                The sample CSV belongs to the Sunrise Health golden letter (PT-1001). Load that
+                letter first, or paste a CSV for this patient.
+              </p>
             )}
             <textarea
               data-testid="csv-input"
