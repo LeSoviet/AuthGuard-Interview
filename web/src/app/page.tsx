@@ -24,6 +24,20 @@ export default function Home() {
           A therapy-session authorization checker: extract a prior authorization,
           approve it as a human, and check sessions against it before billing.
         </p>
+        <div className="flex flex-wrap gap-3">
+          <a
+            href="/demo"
+            className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700 dark:bg-white dark:text-black"
+          >
+            Try the demo flow
+          </a>
+          <a
+            href="/pricing"
+            className="rounded-lg border border-zinc-300 px-5 py-2.5 text-sm font-semibold hover:bg-white dark:border-zinc-700 dark:hover:bg-zinc-950"
+          >
+            Pricing
+          </a>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           {STEPS.map((step, index) => (
             <article
