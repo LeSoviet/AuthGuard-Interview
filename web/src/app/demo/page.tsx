@@ -14,51 +14,117 @@ import { Paywall } from "@/components/paywall";
 import { ReviewPanel } from "@/components/review-panel";
 
 const OUTCOME_STYLES: Record<string, string> = {
-  PASS: "bg-green-100 text-green-800",
-  WARN: "bg-amber-100 text-amber-800",
-  BLOCK: "bg-red-100 text-red-800",
+  PASS: "bg-pass-soft text-pass",
+  WARN: "bg-warn-soft text-warn",
+  BLOCK: "bg-block-soft text-block",
 };
 
-function ResultsTable({ run }: { run: CheckRun }) {
+const STAGES = ["Letter", "Review", "Sessions", "Results"];
+
+type SampleLetter = SamplesResponse["letters"][number];
+
+/** Sample titles look like "Payer - description (case_tag)". */
+function groupByPayer(letters: SampleLetter[]) {
+  const groups = new Map<string, { letter: SampleLetter; label: string; tag?: string }[]>();
+  for (const letter of letters) {
+    const [payer, ...rest] = letter.title.split(" - ");
+    const description = rest.join(" - ") || letter.title;
+    const tag = description.match(/\(([^)]+)\)$/)?.[1];
+    const item = {
+      letter,
+      label: description.replace(/\s*\([^)]+\)$/, ""),
+      tag: tag?.replaceAll("_", " "),
+    };
+    const key = rest.length ? payer : "Other";
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups];
+}
+
+function Stepper({ current }: { current: number }) {
   return (
-    <table className="mt-4 w-full text-left text-sm">
-      <thead className="text-xs uppercase tracking-wide text-zinc-500">
-        <tr>
-          <th className="py-2 pr-3">#</th>
-          <th className="py-2 pr-3">Date</th>
-          <th className="py-2 pr-3">CPT</th>
-          <th className="py-2 pr-3">Units</th>
-          <th className="py-2 pr-3">Result</th>
-          <th className="py-2">Reasons</th>
-        </tr>
-      </thead>
-      <tbody>
-        {run.results.map((row: CheckRowResult) => (
-          <tr
-            key={row.row_number}
-            data-testid="result-row"
-            data-result={row.result}
-            data-rules={row.rules.join(",")}
-            className="border-b border-zinc-200 dark:border-zinc-800"
-          >
-            <td className="py-2 pr-3">{row.row_number}</td>
-            <td className="py-2 pr-3">{row.date}</td>
-            <td className="py-2 pr-3">{row.cpt_code}</td>
-            <td className="py-2 pr-3">{row.units}</td>
-            <td className="py-2 pr-3">
-              <span className={`rounded px-2 py-0.5 text-xs font-semibold ${OUTCOME_STYLES[row.result]}`}>
-                {row.result}
-              </span>
-            </td>
-            <td className="py-2 text-xs text-zinc-600 dark:text-zinc-400">
-              {row.rules.length === 0
-                ? "-"
-                : row.reasons.map((reason) => `${reason.rule}: ${reason.message}`).join("; ")}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ol className="grid grid-cols-4 gap-2 text-sm">
+      {STAGES.map((stage, index) => (
+        <li
+          key={stage}
+          aria-current={index === current ? "step" : undefined}
+          className={`border-t-4 pt-2 ${
+            index <= current ? "border-accent font-semibold" : "border-line text-muted"
+          }`}
+        >
+          {index + 1}. {stage}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ResultsTable({ run }: { run: CheckRun }) {
+  const count = (outcome: string) =>
+    run.results.filter((row: CheckRowResult) => row.result === outcome).length;
+
+  return (
+    <>
+      <ul className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
+        <li className={`rounded-md px-3 py-1 ${OUTCOME_STYLES.BLOCK}`}>{count("BLOCK")} blocked</li>
+        <li className={`rounded-md px-3 py-1 ${OUTCOME_STYLES.WARN}`}>{count("WARN")} to review</li>
+        <li className={`rounded-md px-3 py-1 ${OUTCOME_STYLES.PASS}`}>{count("PASS")} passed</li>
+      </ul>
+      <div className="mt-4">
+        <table className="block w-full text-left text-sm sm:table">
+          <thead className="hidden border-b border-line text-muted sm:table-header-group">
+            <tr>
+              <th className="py-2 pr-3 font-medium">Row</th>
+              <th className="py-2 pr-3 font-medium">Date</th>
+              <th className="py-2 pr-3 font-medium">CPT</th>
+              <th className="py-2 pr-3 text-right font-medium">Units</th>
+              <th className="py-2 pr-3 font-medium">Result</th>
+              <th className="py-2 font-medium">Why</th>
+            </tr>
+          </thead>
+          <tbody className="block tabular-nums sm:table-row-group">
+            {run.results.map((row: CheckRowResult) => (
+              <tr
+                key={row.row_number}
+                data-testid="result-row"
+                data-result={row.result}
+                data-rules={row.rules.join(",")}
+                className="flex flex-wrap items-center gap-x-3 border-b border-line py-3 align-top last:border-0 sm:table-row sm:py-0"
+              >
+                <td className="text-muted sm:py-3 sm:pr-3">
+                  <span className="sm:hidden">Row </span>
+                  {row.row_number}
+                </td>
+                <td className="whitespace-nowrap sm:py-3 sm:pr-3">{row.date}</td>
+                <td className="sm:py-3 sm:pr-3">{row.cpt_code}</td>
+                <td className="sm:py-3 sm:pr-3 sm:text-right">
+                  {row.units}
+                  <span className="sm:hidden"> units</span>
+                </td>
+                <td className="order-first mb-2 basis-full sm:mb-0 sm:py-3 sm:pr-3">
+                  <span className={`rounded px-2 py-1 text-xs font-bold ${OUTCOME_STYLES[row.result]}`}>
+                    {row.result}
+                  </span>
+                </td>
+                <td className="mt-2 basis-full leading-5 text-muted sm:py-3">
+                  {row.rules.length === 0 ? (
+                    "Within the authorization"
+                  ) : (
+                    <ul className="space-y-1">
+                      {row.reasons.map((reason) => (
+                        <li key={reason.rule}>
+                          <strong className="text-ink">{reason.rule}</strong>: {reason.message}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -130,73 +196,97 @@ export default function DemoPage() {
     void loadSamples();
   }, [loadSamples]);
 
+  const stage = run ? 3 : draft?.status === "approved" ? 2 : draft ? 1 : 0;
+  const remaining = me ? Math.max(0, me.limit - me.usage) : 0;
+
   return (
-    <main className="flex-1 bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
+    <main className="flex-1">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight">Demo flow</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Demo flow</h1>
           <PlanBadge me={me} />
         </header>
 
-        <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite">
-            {samples
-              ? "Pick a letter to one-click extract:"
-              : samplesLoading
-                ? "Loading samples…"
-                : "Load the demo samples first:"}
-          </p>
-          {samplesLoading || !samples ? (
-            samplesLoading ? (
-              <div className="mt-3 h-6 w-64 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-            ) : null
-          ) : (
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {samples.letters.map((letter) => (
-                <li key={letter.id}>
-                  <button
-                    type="button"
-                    data-testid="sample-letter"
-                    onClick={() => setLetterText(letter.text)}
-                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                    title={letter.text}
-                  >
-                    {letter.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <textarea
-            data-testid="letter-input"
-            value={letterText}
-            onChange={(event) => setLetterText(event.target.value)}
-            rows={8}
-            placeholder="Paste or load a prior-authorization letter"
-            className="mt-4 w-full rounded-lg border border-zinc-300 bg-white p-3 font-mono text-xs dark:border-zinc-700 dark:bg-black"
-          />
-          <div className="mt-3 flex items-center gap-3">
-            <button
-              type="button"
-              data-testid="extract-button"
-              onClick={extract}
-              disabled={busy || letterText.trim().length === 0}
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-black"
-            >
-              {busy ? "Extracting…" : "Extract"}
-            </button>
-            {me && (
-              <span className="text-xs text-zinc-500">
-                {me.limit - me.usage} extraction{me.limit - me.usage === 1 ? "" : "s"} left on {me.plan}
-              </span>
+        <Stepper current={stage} />
+
+        <section className="panel grid gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <h2 className="font-semibold">Sample letters</h2>
+            {samples ? (
+              <div className="mt-3 max-h-64 overflow-y-auto pr-1 md:max-h-[26rem]">
+                {groupByPayer(samples.letters).map(([payer, items]) => (
+                  <div key={payer} className="mb-4 last:mb-0">
+                    <h3 className="px-2 text-xs font-semibold text-muted">{payer}</h3>
+                    <ul className="mt-1">
+                      {items.map(({ letter, label, tag }) => (
+                        <li key={letter.id}>
+                          <button
+                            type="button"
+                            data-testid="sample-letter"
+                            aria-label={letter.title}
+                            aria-pressed={letterText === letter.text}
+                            onClick={() => setLetterText(letter.text)}
+                            className="w-full rounded-md px-2 py-1.5 text-left text-sm leading-5 hover:bg-canvas aria-pressed:bg-accent-soft aria-pressed:font-semibold"
+                          >
+                            <span className="block first-letter:uppercase">{label}</span>
+                            {tag && <span className="block text-xs font-normal text-muted">Case: {tag}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : samplesLoading ? (
+              <div role="status" aria-label="Loading samples" className="mt-3 space-y-2">
+                {[0, 1, 2, 3].map((item) => (
+                  <div key={item} className="h-9 animate-pulse rounded-md bg-line motion-reduce:animate-none" />
+                ))}
+              </div>
+            ) : (
+              <button type="button" onClick={() => void loadSamples()} className="btn btn-secondary mt-3">
+                Load samples again
+              </button>
             )}
+          </div>
+
+          <div className="flex min-w-0 flex-col">
+            <label htmlFor="letter" className="font-semibold">
+              Authorization letter
+            </label>
+            <textarea
+              id="letter"
+              data-testid="letter-input"
+              value={letterText}
+              onChange={(event) => setLetterText(event.target.value)}
+              rows={16}
+              placeholder="Pick a sample, or paste a synthetic prior-authorization letter"
+              className="field mt-3 flex-1"
+            />
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                data-testid="extract-button"
+                onClick={extract}
+                disabled={busy || letterText.trim().length === 0}
+                className="btn btn-primary"
+              >
+                {busy ? "Extracting…" : "Extract"}
+              </button>
+              {me && (
+                <span className="text-sm text-muted">
+                  {remaining} extraction{remaining === 1 ? "" : "s"} left on{" "}
+                  {me.plan === "pro" ? "Pro" : "Free"}
+                </span>
+              )}
+            </div>
           </div>
         </section>
 
         {quota && <Paywall detail={quota.detail} />}
 
         {draft && (
-          <section className="mt-8">
+          <section>
             <ReviewPanel
               draft={draft}
               onApproved={(updated) => {
@@ -208,32 +298,37 @@ export default function DemoPage() {
         )}
 
         {draft && draft.status === "approved" && (
-          <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-            <h2 className="text-lg font-semibold">Check therapy sessions</h2>
+          <section className="panel">
+            <h2 className="text-lg font-semibold">Therapy sessions</h2>
+            <p className="mt-1 text-sm text-muted">
+              Each upload is checked as a complete history against approved authorizations.
+            </p>
             {samples?.csvs[0] && (
               <button
                 type="button"
                 data-testid="sample-csv"
                 onClick={() => setCsv(samples.csvs[0].content)}
-                className="mt-2 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                className="btn btn-secondary mt-4"
               >
                 {samples.csvs[0].title}
               </button>
             )}
             <textarea
               data-testid="csv-input"
+              aria-label="Therapy sessions CSV"
               value={csv}
               onChange={(event) => setCsv(event.target.value)}
-              rows={6}
-              placeholder="Paste or load a therapy-sessions CSV"
-              className="mt-3 w-full rounded-lg border border-zinc-300 bg-white p-3 font-mono text-xs dark:border-zinc-700 dark:bg-black"
+              rows={9}
+              wrap="off"
+              placeholder="Pick the sample, or paste a sessions CSV"
+              className="field mt-3"
             />
             <button
               type="button"
               data-testid="check-button"
               onClick={runChecks}
               disabled={busy || csv.trim().length === 0}
-              className="mt-3 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-black"
+              className="btn btn-primary mt-3"
             >
               {busy ? "Checking…" : "Check sessions"}
             </button>
@@ -241,14 +336,17 @@ export default function DemoPage() {
         )}
 
         {run && run.results.length > 0 && (
-          <section>
+          <section className="panel">
             <h2 className="text-lg font-semibold">Results</h2>
             <ResultsTable run={run} />
           </section>
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg bg-red-100 px-4 py-3 text-sm text-red-800">
+          <p
+            role="alert"
+            className="sticky bottom-4 rounded-md border border-block bg-block-soft px-4 py-3 text-sm font-medium text-block"
+          >
             {error}
           </p>
         )}
