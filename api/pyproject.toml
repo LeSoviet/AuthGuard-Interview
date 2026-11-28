@@ -1,0 +1,76 @@
+[project]
+name = "authguard-api"
+version = "0.1.0"
+description = "AuthGuard API: prior-authorization aware ABA session checks with Stripe billing (test mode)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "UNLICENSED" }
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.7",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "alembic>=1.14",
+    "asyncpg>=0.30",
+    "uvicorn[standard]>=0.34",
+    "httpx>=0.28",
+    # LLM client (openai/gpt-oss-20b structured outputs) and payments, wired in phase 1.
+    "groq>=0.13",
+    "stripe>=11.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.9",
+    "pyright>=1.1.390",
+    "asgi-lifespan>=2.1",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["app/db/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Docstrings are welcome but not mandatory on every symbol.
+    "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107",
+    "D203", "D213", # incompatible docstring style pairs
+    "COM812", "ISC001", # conflict with the formatter
+    # No copyright headers: private interview repo.
+    "CPY001",
+    # Pydantic/SQLAlchemy declarative code evaluates type annotations at runtime;
+    # moving type imports into type-checking blocks would break ORM and schema resolution.
+    "TC001", "TC002", "TC003",
+    # TODOs are the phase-1 lane plan (lane A/B/C); they are intentional.
+    "FIX002", "TD002", "TD003",
+    # JSON schema transforms are dynamic by nature.
+    "ANN401",
+    # Domain code: many parameters and magic constants are intentional in the rules engine.
+    "PLR0913",
+    "PLR2004",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "PLR2004"]
+"scripts/*" = ["T201", "S603", "S607", "INP001"]
+
+[tool.pyright]
+include = ["app", "scripts", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+reportMissingImports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --strict-markers"
+filterwarnings = ["error"]
+
+[tool.uv]
+# Application, not a library: skip building the project itself.
+package = false

@@ -1,0 +1,9 @@
+patient_ref,payer,cpt_code,date,minutes,provider_role,supervisor_ref,note_signed
+PT-1001,Sunrise Health,97153,2026-11-02,120,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2026-11-03,60,RBT,SUP-1,false
+PT-1001,Sunrise Health,97156,2026-11-04,60,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2026-11-09,480,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2026-11-10,135,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2026-11-11,120,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2027-02-10,60,RBT,SUP-1,true
+PT-1001,Sunrise Health,97153,2027-03-01,60,RBT,SUP-1,true
