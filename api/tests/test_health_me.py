@@ -14,6 +14,13 @@ async def test_healthz(client) -> None:  # noqa: ANN001
     assert response.json() == {"status": "ok"}
 
 
+async def test_health_alias(client) -> None:  # noqa: ANN001
+    """Local dev tools probe /health; it must answer exactly like /healthz."""
+    response = await client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 async def test_me_defaults_to_free_plan(client: AsyncClient) -> None:
     response = await client.get("/api/me")
     assert response.status_code == 200

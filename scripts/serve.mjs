@@ -126,12 +126,14 @@ if (target === "api") {
   const apiDir = path.join(repoRoot, "api");
   const uv = isWindows ? "uv.exe" : "uv";
   const reload = process.env.RELOAD === "1" ? ["--reload"] : [];
+  // 127.0.0.1 keeps the API off the network; HOST=0.0.0.0 exposes it to a phone.
+  const host = process.env.HOST || "127.0.0.1";
   console.log(
-    `starting api on http://127.0.0.1:${port}${reload.length ? " with reload" : ""}`,
+    `starting api on http://${host}:${port}${reload.length ? " with reload" : ""}`,
   );
   child = spawn(
     uv,
-    ["run", "uvicorn", "app.main:app", ...reload, "--port", String(port)],
+    ["run", "uvicorn", "app.main:app", ...reload, "--host", host, "--port", String(port)],
     { cwd: apiDir, env: { ...process.env, PORT: String(port) }, stdio: "inherit" },
   );
 } else {

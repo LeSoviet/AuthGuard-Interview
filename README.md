@@ -85,6 +85,16 @@ webhook is not lost during a file save; use `$env:RELOAD=1; npm run start`
 (PowerShell) or `RELOAD=1 npm run start` (bash) while editing. Set `PORT` to use
 another port (`$env:PORT=8010; npm run start` in PowerShell).
 
+The API binds `127.0.0.1` by default. To reach it from a phone on the same
+network (the mobile companion), expose it explicitly:
+
+```powershell
+$env:HOST = "0.0.0.0"; npm run start
+```
+
+`/healthz` answers a health check; `/health` is an alias for local dev tooling
+that probes that path.
+
 Prefer containers? `docker compose up -d db` runs the same PostgreSQL 16 and
 publishes it on `${POSTGRES_PORT:-5432}`; the rest of this section does not
 change.
