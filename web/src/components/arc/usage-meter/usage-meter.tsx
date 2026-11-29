@@ -187,7 +187,9 @@ export function UsageMeter({ label, segments, limit, unit = "", decimals = 1, fr
   const total = round(segments.reduce((sum, segment) => sum + segment.value, 0));
   const free = round(Math.max(0, limit - total)), over = round(Math.max(0, total - limit));
   const status: Status = total > limit ? "over" : total >= limit * warnAt ? "near" : "ok";
-  const format = (value: number) => `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  /** "1 unit over", not "1 units over": callers pass the plural ("units"). */
+  const unitFor = (value: number) => (value === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit);
+  const format = (value: number) => `${value.toFixed(decimals)}${unit ? ` ${unitFor(value)}` : ""}`;
   const limitText = format(limit).replace(/\.0+(?= |$)/, "");
 
   // One motion value per segment id, kept across renders so a changed value springs from where it is.
@@ -285,7 +287,7 @@ export function UsageMeter({ label, segments, limit, unit = "", decimals = 1, fr
 
   const headline = ready ? (activeItem ? activeItem.value : total) : 0;
   const share = activeItem ? Math.round((activeItem.value / limit) * 100) : 0;
-  const caption = !activeItem ? `${unit} of ${limitText} used` : activeItem.id === "free" ? `${unit} ${status === "over" ? "over the limit" : "free"}` : `${unit} in ${activeItem.label} · ${share}% of plan`;
+  const caption = !activeItem ? `${unitFor(total)} of ${limitText} used` : activeItem.id === "free" ? `${unitFor(activeItem.value)} ${status === "over" ? "over the limit" : "free"}` : `${unitFor(activeItem.value)} in ${activeItem.label} · ${share}% of plan`;
   const badge = status === "over" ? `${format(over)} over` : status === "near" ? "Almost full" : `${format(free)} free`;
   const summary = `${label}: ${format(total)} of ${limitText} used. ${segments.map(segment => `${segment.label} ${format(segment.value)}`).join(", ")}. ${status === "over" ? `Over the limit by ${format(over)}.` : `${format(free)} free${status === "near" ? ", almost full" : ""}.`}`;
   // Status changes are announced, and so is a growing overage; routine changes inside a status stay quiet.
@@ -330,7 +332,7 @@ export function UsageMeter({ label, segments, limit, unit = "", decimals = 1, fr
             </AnimatePresence></span>
             <span className={styles.itemLabel}><Swap text={item.label} reduced={reduced} /></span>
           </span>
-          <span className={styles.itemValue}><Ticker value={item.value} decimals={decimals} reduced={reduced} />{unit && <span className={styles.itemUnit}>{unit}</span>}</span>
+          <span className={styles.itemValue}><Ticker value={item.value} decimals={decimals} reduced={reduced} />{unit && <span className={styles.itemUnit}>{unitFor(item.value)}</span>}</span>
         </button>;
       })}
     </div>

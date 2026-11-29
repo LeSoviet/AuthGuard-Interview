@@ -62,11 +62,19 @@ function FieldRow({
 
   const flagged = evidence.value !== null && evidence.flagged && !confirmed;
 
+  // Enums read as codes ("per_week"); show the human meaning, data untouched.
+  const display =
+    path.endsWith(".period") && evidence.value === "per_auth"
+      ? "Whole approval (one shared bucket)"
+      : path.endsWith(".period") && evidence.value === "per_week"
+        ? "Per week (resets Monday)"
+        : String(evidence.value);
+
   return (
     <div className={styles.field}>
       <dt>{label}</dt>
       <dd>
-        <span className={styles.value}>{String(evidence.value)}</span>
+        <span className={styles.value}>{display}</span>
         {flagged && (
           <span className={styles.flagRow}>
             <span data-testid="field-flag">
@@ -165,18 +173,18 @@ export const ReviewPanel = forwardRef<
       )}
 
       <dl className={styles.fields}>
-        <FieldRow label="Patient ref" evidence={draft.patient_ref} path="patient_ref" confirmed={confirmed.includes("patient_ref")} onConfirm={confirm} />
-        <FieldRow label="Payer" evidence={draft.payer} path="payer" confirmed={confirmed.includes("payer")} onConfirm={confirm} />
-        <FieldRow label="Auth number" evidence={draft.auth_number} path="auth_number" confirmed={confirmed.includes("auth_number")} onConfirm={confirm} />
+        <FieldRow label="Patient" evidence={draft.patient_ref} path="patient_ref" confirmed={confirmed.includes("patient_ref")} onConfirm={confirm} />
+        <FieldRow label="Insurer" evidence={draft.payer} path="payer" confirmed={confirmed.includes("payer")} onConfirm={confirm} />
+        <FieldRow label="Authorization number" evidence={draft.auth_number} path="auth_number" confirmed={confirmed.includes("auth_number")} onConfirm={confirm} />
         <FieldRow label="Start date" evidence={draft.start_date} path="start_date" confirmed={confirmed.includes("start_date")} onConfirm={confirm} />
         <FieldRow label="End date" evidence={draft.end_date} path="end_date" confirmed={confirmed.includes("end_date")} onConfirm={confirm} />
       </dl>
 
       {draft.lines.map((line, index) => (
         <dl key={index} className={styles.lines}>
-          <FieldRow label={`Line ${index + 1} · CPT`} evidence={line.cpt_code} path={`lines[${index}].cpt_code`} confirmed={confirmed.includes(`lines[${index}].cpt_code`)} onConfirm={confirm} />
-          <FieldRow label={`Line ${index + 1} · Units`} evidence={line.units_approved} path={`lines[${index}].units_approved`} confirmed={confirmed.includes(`lines[${index}].units_approved`)} onConfirm={confirm} />
-          <FieldRow label={`Line ${index + 1} · Period`} evidence={line.period} path={`lines[${index}].period`} confirmed={confirmed.includes(`lines[${index}].period`)} onConfirm={confirm} />
+          <FieldRow label={`Service ${index + 1}`} evidence={line.cpt_code} path={`lines[${index}].cpt_code`} confirmed={confirmed.includes(`lines[${index}].cpt_code`)} onConfirm={confirm} />
+          <FieldRow label={`Service ${index + 1} · Approved time (15-min blocks)`} evidence={line.units_approved} path={`lines[${index}].units_approved`} confirmed={confirmed.includes(`lines[${index}].units_approved`)} onConfirm={confirm} />
+          <FieldRow label={`Service ${index + 1} · Counts as`} evidence={line.period} path={`lines[${index}].period`} confirmed={confirmed.includes(`lines[${index}].period`)} onConfirm={confirm} />
         </dl>
       ))}
 

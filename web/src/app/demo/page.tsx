@@ -22,6 +22,7 @@ import type {
   DraftAuthorization,
   SamplesResponse,
 } from "@/lib/api";
+import { reasonText } from "@/lib/reasons";
 import { api } from "@/lib/api";
 import styles from "./page.module.css";
 
@@ -121,7 +122,7 @@ function ResultsTable({ run }: { run: CheckRun }) {
               <tr>
                 <th scope="col">Row</th>
                 <th scope="col">Date</th>
-                <th scope="col">CPT</th>
+                <th scope="col">Service</th>
                 <th scope="col" className={styles.numeric}>
                   Units
                 </th>
@@ -148,12 +149,15 @@ function ResultsTable({ run }: { run: CheckRun }) {
                   </td>
                   <td>
                     {row.rules.length === 0 ? (
-                      <span className={styles.within}>Within the authorization</span>
+                      <span className={styles.within}>Fits the approval</span>
                     ) : (
                       <ul className={styles.reasons}>
                         {row.reasons.map((reason) => (
                           <li key={reason.rule}>
-                            <strong>{reason.rule}</strong> {reason.message}
+                            {reasonText(reason)}{" "}
+                            <span className={styles.within}>
+                              Office: {reason.rule} · {reason.message}
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -181,6 +185,7 @@ export default function DemoPage() {
   const [quota, setQuota] = useState<{ status: number; detail: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [step, setStep] = useState(0);
   const [approving, setApproving] = useState(false);
   const reviewRef = useRef<ReviewPanelHandle>(null);
@@ -263,6 +268,16 @@ export default function DemoPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see comment above
     void loadSamples();
   }, [loadSamples]);
+
+  // Escape closes the restart confirmation without clearing anything.
+  useEffect(() => {
+    if (!confirmingRestart) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmingRestart(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [confirmingRestart]);
 
   const goToStep = useCallback(
     (index: number) => {
@@ -483,7 +498,7 @@ export default function DemoPage() {
                 {run.results.every(
                   (row) => row.result === "BLOCK" && row.rules.includes("R1"),
                 ) && (
-                  <Alert tone="info" title="Every row was blocked by R1">
+                  <Alert tone="info" title="No signed approval covers these rows">
                     No approved authorization in this workspace covers that patient and
                     payer. Approve the Sunrise Health golden letter to see a mix of PASS,
                     WARN and BLOCK, or paste a CSV that matches the letter you approved.
@@ -573,9 +588,55 @@ export default function DemoPage() {
                   </Button>
                 ))}
               {step === 3 && (
-                <Button type="button" onClick={startOver}>
-                  Start over
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={() => setConfirmingRestart(true)}
+                  >
+                    Start over
+                  </Button>
+                  {confirmingRestart && (
+                    <div
+                      className={styles.overlay}
+                      onClick={() => setConfirmingRestart(false)}
+                    >
+                      <div
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="restart-title"
+                        aria-describedby="restart-desc"
+                        className={styles.dialog}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <h2 id="restart-title">Start over?</h2>
+                        <p id="restart-desc">
+                          This clears the letter, the approval and the results
+                          on this page. Your plan and usage stay as they are.
+                        </p>
+                        <div className={styles.dialogActions}>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setConfirmingRestart(false)}
+                          >
+                            Keep my progress
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            onClick={() => {
+                              setConfirmingRestart(false);
+                              startOver();
+                            }}
+                          >
+                            Yes, start over
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </footer>

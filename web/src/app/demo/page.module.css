@@ -359,3 +359,42 @@
     padding-bottom: 3.5rem;
   }
 }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in oklab, var(--foreground) 38%, transparent);
+}
+
+.dialog {
+  display: grid;
+  gap: var(--space-3);
+  width: min(26rem, 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  padding: var(--space-5);
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.dialog p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

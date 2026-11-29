@@ -47,8 +47,9 @@ const ITEMS = [
           patient.
         </li>
         <li>
-          <strong>Results.</strong> Every row is marked PASS, WARN or BLOCK with the
-          rule that decided it.
+          <strong>Results.</strong> Every row says whether it fits, needs
+          attention or is blocked, with the reason explained and the rule code
+          kept for the office.
         </li>
       </ol>
     ),
@@ -58,16 +59,15 @@ const ITEMS = [
     content: (
       <div className={styles.body}>
         <p>
-          <strong>PASS</strong> is inside the authorization. <strong>WARN</strong>{" "}
-          needs a human look, such as a date near the end of the period.{" "}
-          <strong>BLOCK</strong> is outside it: wrong patient or payer, a CPT the
-          letter never approved, more units than allowed, or a date outside the
-          period.
+          <strong>PASS</strong> fits the approval. <strong>WARN</strong> can run
+          but needs a human look, such as a date near the end of the approval.{" "}
+          <strong>BLOCK</strong> should not run as is: wrong patient or insurer,
+          a service the letter never listed, more time than allowed, or a date
+          outside the approval.
         </p>
         <p>
-          The rule code on each row (R1 to R8) names the deterministic check that
-          fired. Rules are pure functions, so the same input always gives the same
-          answer.
+          Each row keeps a small rule code (R1 to R8) for the office. Rules are
+          pure functions, so the same input always gives the same answer.
         </p>
       </div>
     ),

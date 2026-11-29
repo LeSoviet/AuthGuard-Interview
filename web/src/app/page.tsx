@@ -3,7 +3,6 @@ import { ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/arc/badge/badge";
 import { SiteFooter } from "@/components/arc/blocks/site-footer/site-footer";
-import { UsageMeter } from "@/components/arc/usage-meter/usage-meter";
 import styles from "./page.module.css";
 
 const STEPS = [
@@ -17,7 +16,7 @@ const STEPS = [
   },
   {
     title: "Check the sessions",
-    body: "Upload a CSV. Fixed rules, not the model, mark each row as pass, warn or block and name the rule.",
+    body: "Upload a CSV. Fixed rules, not the model, mark each row as fits, needs attention or blocked, and explain why.",
   },
 ];
 
@@ -47,26 +46,24 @@ export default function Home() {
 
           <div className={styles.meterCard}>
             <div className={styles.meterHead}>
-              <h2>Week of Nov 9, 2026</h2>
+              <h2>An example from Tuesday</h2>
               <Badge tone="danger" dot>
-                Blocked by R3
+                Not covered
               </Badge>
             </div>
             <p className={styles.meterCaption}>
-              CPT 97153: this session asks for 9 units, only 8 are left.
+              The approval pays for 40 time blocks a week. 32 are already
+              booked and this session needs 9. That is 41 of 40, so it does
+              not fit.
             </p>
-            <UsageMeter
-              label="Weekly units"
-              unit="units"
-              limit={40}
-              decimals={0}
-              freeLabel="Left"
-              overLabel="Over limit"
-              segments={[
-                { id: "used", label: "Already used", value: 32 },
-                { id: "requested", label: "This session", value: 9 },
-              ]}
-            />
+            <p className={styles.meterCaption}>
+              The therapist sees that before the visit, not on a denied bill
+              weeks later.
+            </p>
+            <p className={styles.meta}>
+              Made-up numbers that match the demo below. Office detail: R3 ·
+              one-to-one therapy (97153).
+            </p>
           </div>
         </section>
 
@@ -92,7 +89,7 @@ export default function Home() {
               </div>
               <p className={styles.price}>$0</p>
               <p>20 extractions for the life of the workspace.</p>
-              <p>Unlimited session checks with every rule (R0 to R8).</p>
+              <p>Unlimited session checks, each explained in plain language.</p>
             </article>
             <article className={`${styles.plan} ${styles.planPro}`}>
               <div className={styles.planTop}>

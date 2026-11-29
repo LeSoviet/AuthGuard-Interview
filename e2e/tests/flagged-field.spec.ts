@@ -18,10 +18,10 @@ test("flagged field needs confirmation and clears after confirming", async ({ pa
   // Confirm one flagged field: only that flag clears. The dt heading and its
   // dd value cell are siblings, so scope the row through the dd next to the dt.
   const cptCell = page
-    .locator("dt", { hasText: "Line 1 · CPT" })
+    .locator("dt", { hasText: /^Service 1$/ })
     .locator("xpath=following-sibling::*[1]");
   const unitsCell = page
-    .locator("dt", { hasText: "Line 1 · Units" })
+    .locator("dt", { hasText: /Approved time/ })
     .locator("xpath=following-sibling::*[1]");
   await cptCell.getByRole("button", { name: "I confirmed it" }).click();
   await expect(cptCell.getByTestId("field-flag")).toHaveCount(0);
