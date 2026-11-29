@@ -14,7 +14,9 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
-    trace: "retain-on-failure",
+    // Playwright's default: record a trace only when a test is retried. CI
+    // retries once; local runs (no retries) skip tracing entirely.
+    trace: "on-first-retry",
     // Chromium only: the demo audience is a Chrome-family browser.
     ...devices["Desktop Chrome"],
   },

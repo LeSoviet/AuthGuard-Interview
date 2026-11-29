@@ -3,18 +3,20 @@ import {
   approveDraft,
   expectGoldenResults,
   extractLetter,
+  openDemo,
   pickGoldenSample,
   runGoldenChecks,
 } from "./helpers";
 
 /** The golden demo scenario: extract, approve, check — all eight rows. */
 test("golden flow shows all eight expected rule outcomes", async ({ page }) => {
-  await page.goto("/demo");
+  await openDemo(page);
   await pickGoldenSample(page);
   await extractLetter(page);
 
   // Every field verified: the fake replay matches letter quotes exactly.
-  await expect(page.getByText("PT-1001")).toBeVisible();
+  // Exact match: the quote span contains the same text as the value span.
+  await expect(page.getByText("PT-1001", { exact: true })).toBeVisible();
   await approveDraft(page);
 
   await runGoldenChecks(page);

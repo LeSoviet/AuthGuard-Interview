@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node scripts/serve.mjs api",
-    "dev": "node scripts/serve.mjs web"
+    "dev": "node scripts/serve.mjs web",
+    "test:e2e": "npm --prefix e2e test"
   }
 }

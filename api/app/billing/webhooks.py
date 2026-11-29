@@ -66,7 +66,13 @@ async def process_stripe_event(
 
 
 async def _link_customer(session: AsyncSession, data: dict) -> bool:
-    """Store the Stripe customer id on the workspace (by reference id first)."""
+    """Store the Stripe customer id on the workspace (by reference id first).
+
+    A customer owned by another workspace is never stolen: the unique
+    constraint would raise, the webhook would 500, and Stripe would retry
+    forever. The claimant stays unlinked (200, no state change) while the
+    owner keeps converging.
+    """
     customer_id = str(data.get("customer", ""))
     if not customer_id:
         return False
@@ -83,6 +89,11 @@ async def _link_customer(session: AsyncSession, data: dict) -> bool:
         )
     if workspace is None:
         return False  # unknown workspace: accepted (200), Stripe may retry state elsewhere
+    owner_id = await session.scalar(
+        select(Workspace.id).where(Workspace.stripe_customer_id == customer_id)
+    )
+    if owner_id is not None and owner_id != workspace.id:
+        return False  # owned elsewhere: accepted (200), never steal the link
     workspace.stripe_customer_id = customer_id
     # autoflush is off: the refresh below must see the linked customer in-transaction.
     await session.flush()

@@ -352,8 +352,10 @@
     overflow: visible;
   }
 
-  /* The floating Help control sits in the bottom corner on phones. */
+  /* The floating Help control sits in the bottom corner on phones: keep the
+     action buttons clear of its fixed hit area. */
   .footer {
     padding-right: 0;
+    padding-bottom: 3.5rem;
   }
 }

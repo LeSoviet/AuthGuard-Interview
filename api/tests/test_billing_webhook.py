@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from httpx import Response
+from httpx import ASGITransport, AsyncClient, Response
 from pydantic import SecretStr
 from sqlalchemy import select
 
@@ -266,6 +266,53 @@ async def test_webhook_failure_rolls_back_and_500s(client) -> None:  # noqa: ANN
         subs = (await session.scalars(select(Subscription.stripe_subscription_id))).all()
     assert events == []  # the ledger insert rolled back with the effects
     assert subs == []
+
+
+async def test_shared_customer_is_not_stolen(client, app) -> None:  # noqa: ANN001
+    """A customer owned by one workspace is never re-linked to another.
+
+    Regression: the link overwrote unconditionally, so a second workspace
+    claiming the same customer hit the unique constraint, returned 500, and
+    Stripe retried forever. The first owner keeps converging; the claimant
+    stays on the free plan with no subscription row.
+    """
+    _configure(client)
+    workspace_a = (await client.get("/api/me")).json()["workspace_id"]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as other:
+        workspace_b = (await other.get("/api/me")).json()["workspace_id"]
+        assert workspace_a != workspace_b
+
+        customer = "cus_shared"
+        await _link_customer(client, workspace_a, customer)
+        _gateway(client).subscriptions[customer] = [
+            SubscriptionStub(id="sub_1", status="active", created=10)
+        ]
+        first = _event_payload(
+            "evt_first",
+            "checkout.session.completed",
+            {"customer": customer, "client_reference_id": workspace_a},
+        )
+        assert (await _post_event(client, first)).status_code == 200
+        assert (await client.get("/api/me")).json()["plan"] == "pro"
+
+        # A later checkout event naming the same customer for workspace B
+        # must not steal the link and must not 500 (no retry storm).
+        steal = _event_payload(
+            "evt_steal",
+            "checkout.session.completed",
+            {"customer": customer, "client_reference_id": workspace_b},
+        )
+        assert (await _post_event(client, steal)).status_code == 200
+        assert (await other.get("/api/me")).json()["plan"] == "free"
+
+    session_factory = client._transport.app.state.session_factory  # noqa: SLF001
+    async with session_factory() as session:
+        linked = await session.scalar(
+            select(Workspace.stripe_customer_id).where(Workspace.id == uuid.UUID(workspace_b))
+        )
+        rows = (await session.scalars(select(Subscription.status))).all()
+    assert linked is None
+    assert rows == ["active"]
 
 
 async def test_checkout_session_links_the_customer(client) -> None:  # noqa: ANN001

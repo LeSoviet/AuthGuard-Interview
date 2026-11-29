@@ -2,6 +2,20 @@
 
 import { expect, type Page } from "@playwright/test";
 
+/**
+ * Opens the demo and waits until its workspace cookie is committed.
+ *
+ * The workspace is created by the first request that lacks the cookie, and the
+ * page's mount-time /api/me is one. Acting before that response lands lets a
+ * second request mint a different workspace, so a draft can end up owned by a
+ * workspace the browser no longer points at. The plan badge only renders live
+ * quota after /api/me resolves, which makes it the readiness signal.
+ */
+export async function openDemo(page: Page): Promise<void> {
+  await page.goto("/demo");
+  await expect(page.getByTestId("plan-badge")).toContainText("used");
+}
+
 /** The golden demo letter, straight from the committed sample endpoint. */
 export async function goldenLetter(page: Page): Promise<string> {
   const response = await page.request.get("/api/samples");
@@ -27,7 +41,9 @@ export async function extractLetter(page: Page, text?: string): Promise<void> {
 export async function approveDraft(page: Page): Promise<void> {
   await expect(page.getByTestId("field-flag")).toHaveCount(0);
   await page.getByTestId("approve-button").click();
-  await expect(page.getByTestId("approve-button")).toContainText("Approved");
+  // Approval advances the wizard to the sessions step (the footer button
+  // unmounts, so assert the next step instead of a label change).
+  await expect(page.getByTestId("sample-csv")).toBeVisible();
 }
 
 export async function runGoldenChecks(page: Page): Promise<void> {
