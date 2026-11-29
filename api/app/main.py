@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,8 +15,27 @@ from app.routes.health import health_router
 from app.settings import Settings
 
 
+class _ProbeAccessLogFilter(logging.Filter):
+    """Drop dev-tool probes from the uvicorn access log.
+
+    Local tooling polls /health (/healthz) and an OpenAI-style /v1/models
+    probe hits the API port; both are noise, never product traffic.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return '"GET /health' not in message and '"GET /v1/models' not in message
+
+
+def _silence_probe_logs() -> None:
+    logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, _ProbeAccessLogFilter) for f in logger.filters):
+        logger.addFilter(_ProbeAccessLogFilter())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    _silence_probe_logs()
     settings: Settings = app.state.settings
     engine = create_engine(settings.database_url)
     app.state.session_factory = create_session_factory(engine)
@@ -28,6 +48,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    _silence_probe_logs()
     app = FastAPI(title="AuthGuard API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.include_router(health_router)
