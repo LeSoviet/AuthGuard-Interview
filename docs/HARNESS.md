@@ -8,7 +8,7 @@ hide. This file maps each piece to its job, with real catches from development.
 
 | Piece | Job |
 |---|---|
-| `scripts/check.sh` | The one gate: lint (ruff), format check, static types (pyright), pytest, web lint+typecheck. Run it manually with `bash scripts/check.sh` before finishing any task; CI runs the same thing on every push. |
+| `scripts/check.sh` | The one gate: lint (ruff), format check, static types (pyright), pytest, web lint+typecheck. Run it manually with `bash scripts/check.sh` before finishing any task; CI runs the same thing on every push. On Windows, stop the API first: `uv sync` cannot replace the executables in `.venv/Scripts` while the server holds them. |
 | `.github/workflows/ci.yml` | `api`, `web` and `portability` jobs with a real PostgreSQL service. The `e2e` job is paused until phase 2; the suite and traces stay in `e2e/`. |
 | `scripts/e2e.sh` | Starts API (fake extractor) + web, waits for health, runs the Playwright suite, tears both down. |
 | `ci.yml` portability job | Fails on absolute host paths, home directories or foreign-shell commands, so a fresh clone runs on any OS. |
@@ -55,5 +55,9 @@ hide. This file maps each piece to its job, with real catches from development.
 
 ## Known gaps (tracked, not hidden)
 
-- Groq-mode eval numbers require a `GROQ_API_KEY`; the committed
-  `evals/results.json` is the fake baseline until then.
+- Groq-mode eval numbers are committed (`evals/results.json`: 98.0% mean, 15/17
+  perfect, one prompt-injection case at 6/8). Rerun
+  `uv run python -m scripts.run_evals --extractor groq` with a `GROQ_API_KEY` to
+  reproduce them.
+- The Playwright suite is paused and has one known selector failure
+  (`csv-errors.spec.ts` matches two `role="alert"` elements).

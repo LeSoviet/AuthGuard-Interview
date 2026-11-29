@@ -28,11 +28,11 @@ Stripe test-mode billing. No deployment.
 |---|---|
 | Phase 0 scaffold: models, migration, contracts, workspace cookie, seeds, CI | done |
 | Lane A: pure R0-R8 engine, checks and authorizations | done |
-| Lane B: extraction, quote verification, 16-letter library, evals | done; live Groq run 98.0% mean, 15/17 perfect (openai/gpt-oss-20b, 2026-11-28) |
-| Lane C: checkout, portal, webhooks, quota ledger, subscription seed | done; local test purchase completed (4242), Pro confirmed |
-| Lane D: web flow, review, results, paywall, states | done |
+| Lane B: extraction, quote verification, 17-letter library, evals | done; live Groq run 98.0% mean, 15/17 perfect (openai/gpt-oss-20b, 2026-11-28) |
+| Lane C: checkout, portal, webhooks, quota ledger, subscription seed | done; local test purchase completed (4242), Pro confirmed, portal cancellation verified |
+| Lane D: web flow, review, results, paywall, states, Arc UI | done |
 | Lane E: skills, reviewers, harness docs, CI | done; E2E written but paused |
-| Local stack | Docker Postgres on 5433, API and web native on Windows |
+| Local stack | Native PostgreSQL 16; API and web native on Windows; Docker optional |
 | Deploy | out of scope |
 
 ## 3. Implemented contract
@@ -153,9 +153,9 @@ Payer config daily max: 97153 = 32, 97155 = 24, 97156 = 16; remainder 8.
    loses one field, and injected values that sit inside the letter pass quote
    verification, so that injection case is not stable across calls.
 2. **Stripe local checks.** Test keys, price and webhook secret are configured;
-   checkout with 4242 and the Pro confirmation are done. Still verify portal
-   cancellation and a declined card. `api/scripts/seed_subscription.py` covers
-   demos without keys.
+   checkout with 4242, the Pro confirmation and the portal cancellation are done.
+   Still verify a declined card. `api/scripts/seed_subscription.py` covers demos
+   without keys.
 3. **Optional E2E.** The suite is written but paused in CI. One known failure:
    `csv-errors.spec.ts` matches two `role="alert"` elements. Fix and re-enable
    only if there is time.
@@ -165,12 +165,13 @@ No production credentials, deploy targets or public URL are required.
 
 ## 5. Local run
 
-Prerequisites: Docker, `uv`, Node.js/npm.
+Prerequisites: PostgreSQL 16 (a local server is enough; Docker is optional),
+`uv`, Node.js/npm.
 
 ```bash
-docker compose up -d db
-docker compose exec -T db psql -U authguard -d postgres \
-  -c "CREATE DATABASE authguard_test OWNER authguard"
+psql -U postgres -c "CREATE ROLE authguard LOGIN PASSWORD 'authguard'"
+psql -U postgres -c "CREATE DATABASE authguard OWNER authguard"
+psql -U postgres -c "CREATE DATABASE authguard_test OWNER authguard"
 ```
 
 Copy `api/.env.example` to `api/.env`:
@@ -194,8 +195,10 @@ npm run start   # API on :8000; frees the port first
 npm run dev     # web on :3000; frees the port first
 ```
 
-If 5432 is taken, set `POSTGRES_PORT=5433` in a root `.env`, use `127.0.0.1:5433`
-in `api/.env`, and restart the container. `PORT` overrides the app ports.
+Use `127.0.0.1` rather than `localhost` in `DATABASE_URL`, and the port the local
+server actually listens on. `PORT` overrides the app ports. A container is still
+an option: `docker compose up -d db` publishes the same database on
+`${POSTGRES_PORT:-5432}`.
 
 ## 6. Testing and gates
 

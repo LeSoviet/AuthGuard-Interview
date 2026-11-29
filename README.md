@@ -27,9 +27,10 @@ production smoke. The Playwright suite is written but paused in CI for now.
   - `app/billing/` Stripe gateway, webhook processing, usage quota ledger
   - `app/routes/` one router per resource
   - `app/db/` models + Alembic migrations
-  - `app/samples/library/` 16 synthetic letters with expected values + quotes
-- `web/` — Next.js (App Router), TypeScript strict: demo flow, review screen,
-  results table, pricing (test mode)
+  - `app/samples/library/` 17 synthetic letters with expected values + quotes
+- `web/` — Next.js (App Router), TypeScript strict, built with the Arc UI
+  components and CSS modules (no Tailwind): four-step demo flow, review screen,
+  results table, pricing (test mode), light and dark themes, help drawer
 - `e2e/` — Playwright (Chromium only, web-first assertions, traces on failure)
 - `evals/` — extraction quality table: run from `api/`,
   `uv run python -m scripts.run_evals --extractor fake|groq`
@@ -39,23 +40,28 @@ production smoke. The Playwright suite is written but paused in CI for now.
 
 ## Run locally
 
-Prerequisites: Docker, `uv` and Node.js. Everything runs on the local machine;
-there is no deployment.
+Prerequisites: PostgreSQL 16 (a local server is enough; Docker is not
+required), `uv` and Node.js. Everything runs on the local machine; there is no
+deployment.
 
-1. Start PostgreSQL and create the test database once:
+1. Create the role and both databases once, as a PostgreSQL superuser:
 
 ```bash
-docker compose up -d db
-docker compose exec -T db psql -U authguard -d postgres \
-  -c "CREATE DATABASE authguard_test OWNER authguard"
+psql -U postgres -c "CREATE ROLE authguard LOGIN PASSWORD 'authguard'"
+psql -U postgres -c "CREATE DATABASE authguard OWNER authguard"
+psql -U postgres -c "CREATE DATABASE authguard_test OWNER authguard"
 ```
 
-2. Copy `api/.env.example` to `api/.env` and set:
+2. Copy `api/.env.example` to `api/.env` and point it at that server:
 
 ```dotenv
 DATABASE_URL=postgresql+asyncpg://authguard:authguard@127.0.0.1:5432/authguard
 EXTRACTOR=fake
 ```
+
+Use `127.0.0.1` instead of `localhost`: asyncpg may resolve `localhost` to IPv6
+while PostgreSQL listens on IPv4. If the local server listens on another port,
+use that port in the URL.
 
 3. Install the API dependencies and migrate:
 
@@ -79,15 +85,11 @@ webhook is not lost during a file save; use `$env:RELOAD=1; npm run start`
 (PowerShell) or `RELOAD=1 npm run start` (bash) while editing. Set `PORT` to use
 another port (`$env:PORT=8010; npm run start` in PowerShell).
 
-The compose file maps `${POSTGRES_PORT:-5432}:5432`. If 5432 is already taken
-(for example by a native PostgreSQL service), put `POSTGRES_PORT=5433` in a root
-`.env`, use `127.0.0.1:5433` in `api/.env`, and restart the container.
+Prefer containers? `docker compose up -d db` runs the same PostgreSQL 16 and
+publishes it on `${POSTGRES_PORT:-5432}`; the rest of this section does not
+change.
 
-`api/.env` uses `127.0.0.1` instead of `localhost`: asyncpg may resolve
-`localhost` to IPv6 while PostgreSQL listens on IPv4.
-
-Environment: copy `api/.env.example` to `api/.env` and fill in test-mode keys.
-`EXTRACTOR=fake` keeps the demo off Groq; Stripe keys must start with `sk_test_`,
+`EXTRACTOR=fake` keeps the demo off Groq. Stripe keys must start with `sk_test_`,
 and paid access comes only from the subscription row the webhook writes.
 
 ## Checks
@@ -95,5 +97,10 @@ and paid access comes only from the subscription row the webhook writes.
 ```bash
 bash scripts/check.sh   # lint, types, tests and web gates
 ```
+
+On Windows, stop the API before running the gate: `uv sync` cannot replace the
+executables in `api/.venv/Scripts` while the server holds them. If that happens,
+run each API step on its own with `uv run --no-sync ...` and then run
+`npm run lint` / `npm run typecheck` in `web/`.
 
 The Playwright suite lives in `e2e/` and is paused in CI for now.
